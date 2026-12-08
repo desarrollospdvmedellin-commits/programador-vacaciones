@@ -95,12 +95,23 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
       <div class="acts" style="margin:0 0 12px;align-items:end">
         <div style="width:120px"><label for="anio">Año</label><select id="anio"></select></div>
         <div style="width:190px"><label for="lim">Alerta si hay más de</label><select id="lim"></select></div>
-        <button class="b g" id="csv">Copiar tabla (Excel)</button><button class="b g" id="cp">Programar como el año anterior</button>
+        <button class="b g" id="csv">Copiar tabla (Excel)</button><button class="b g" id="cp">Programar como el año anterior</button><button class="b g" id="bk">Respaldo de datos</button>
       </div>
       <div class="months" id="months"></div>
       <div class="legend" id="legend"></div>
       <div class="detail" id="detail"><p class="empty">Toque un día para ver quién está de vacaciones. Si tiene una persona seleccionada, el día también queda como fecha de inicio del periodo.</p></div>
       <textarea id="csvt" class="hide" readonly></textarea>
+      <div class="detail hide" id="bkp">
+        <h2>Respaldo de datos</h2>
+        <p>Sirve para pasar las personas y sus vacaciones de una copia del programador a otra, por ejemplo de Claude a GitHub.</p>
+        <p><b>1.</b> En la copia que tiene los datos, toque <b>Copiar respaldo</b>. <b>2.</b> En la otra copia, abra este mismo panel, pegue el texto en el cuadro y toque <b>Importar</b>.</p>
+        <div class="acts"><button class="b" id="bkc">Copiar respaldo</button><button class="b g" id="bkx">Cerrar</button></div>
+        <label for="bkt">Pegue aquí el respaldo (o elija un archivo .json o .txt)</label>
+        <textarea id="bkt" style="font-size:13px"></textarea>
+        <input type="file" id="bkf" accept=".json,.txt,application/json,text/plain" style="margin-top:8px">
+        <div class="acts"><button class="b" id="bki">Importar</button></div>
+        <p class="note" id="bkm"></p>
+      </div>
       <div class="tip hide" id="tip" role="tooltip"></div>
     </section>
 
@@ -340,6 +351,30 @@ $('cp').onclick=()=>{
   if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Programar '+todo.length+' personas? Toque otra vez';setTimeout(()=>{delete b.dataset.ok;b.textContent='Programar como el año anterior'},6000);return}
   delete b.dataset.ok;b.textContent='Programar como el año anterior';
   todo.forEach(p=>savePerson({...p,periodos:[...(p.periodos||[]),{ini:key(sugStart(p,y)),n:+p.dias||15}]}));
+};
+$('bk').onclick=()=>{$('bkp').classList.toggle('hide');$('bkp').scrollIntoView({behavior:'smooth',block:'start'})};
+$('bkx').onclick=()=>$('bkp').classList.add('hide');
+$('bkc').onclick=async()=>{
+  const txt=JSON.stringify({programadorVacaciones:1,cfg,people:people.map(p=>({id:p.id,...clean(p)}))});
+  try{await navigator.clipboard.writeText(txt);$('bkm').textContent='Respaldo copiado ('+people.length+' personas). Péguelo en la otra copia, o en un archivo de texto para guardarlo.'}
+  catch(e){$('bkt').value=txt;$('bkt').select();$('bkm').textContent='Seleccioné el respaldo en el cuadro: cópielo con Ctrl+C.'}
+};
+$('bkf').onchange=async e=>{const f=e.target.files[0];if(f){$('bkt').value=await f.text();$('bkm').textContent='Archivo cargado. Toque Importar.'}};
+$('bki').onclick=async()=>{
+  if(!ready)return;let o;try{o=JSON.parse($('bkt').value)}catch(e){$('bkm').textContent='El texto no es un respaldo válido.';return}
+  const list=Array.isArray(o.people)?o.people:null;if(!list){$('bkm').textContent='El texto no es un respaldo válido.';return}
+  const b=$('bki');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Importar '+list.length+' personas (reemplaza las que tengan el mismo nombre). Toque otra vez';return}
+  delete b.dataset.ok;b.textContent='Importar';
+  let n=0;
+  for(const r of list){
+    if(!r||typeof r.nombre!=='string'||!r.nombre.trim())continue;
+    const per=(Array.isArray(r.periodos)?r.periodos:[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.ini)&&+x.n>0).map(x=>({ini:x.ini,n:Math.round(+x.n)}));
+    const ex=people.find(p=>p.id===r.id)||people.find(p=>p.nombre.trim().toLowerCase()===r.nombre.trim().toLowerCase());
+    const id=ex?ex.id:(typeof r.id==='string'&&/^[\w-]{1,60}$/.test(r.id)?r.id:'p'+Date.now().toString(36)+n);
+    await savePerson({id,nombre:r.nombre.trim(),cedula:String(r.cedula||''),cargo:String(r.cargo||''),curso:String(r.curso||''),valor:r.valor||'',rol:r.rol==='per'?'per':'tec',sabados:r.sabados!==false,dias:+r.dias||15,periodos:per,creado:+r.creado||Date.now()});n++;
+  }
+  if(o.cfg&&+o.cfg.anio){cfg={anio:+o.cfg.anio,limite:+o.cfg.limite||3};saveCfg()}
+  $('bkm').textContent='Listo: '+n+' personas importadas.';$('bkt').value='';
 };
 $('csv').onclick=async()=>{
   const rows=[['Cédula','Nombre','Cargo','Días derecho','Inicio','Fin','Regreso','Días']];
