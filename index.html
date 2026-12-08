@@ -97,6 +97,7 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
         <div style="width:190px"><label for="lim">Alerta si hay más de</label><select id="lim"></select></div>
         <button class="b" id="xls">Descargar Excel</button><button class="b g" id="csv">Copiar tabla (Excel)</button><button class="b g" id="cp">Programar como el año anterior</button><button class="b g" id="bk">Respaldo de datos</button>
       </div>
+      <div class="detail" id="pend" style="margin:0 0 14px"></div>
       <div class="months" id="months"></div>
       <div class="legend" id="legend"></div>
       <div class="detail" id="detail"><p class="empty">Toque un día para ver quién está de vacaciones. Si tiene una persona seleccionada, el día también queda como fecha de inicio del periodo.</p></div>
@@ -240,10 +241,19 @@ function render(){
 
   // stats
   let used=0,tot=0,peak=0,peakK=null,over=0;
+  const none=[],part=[];
+  [...people].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).forEach(p=>{const u=usedIn(p,y),D=+p.dias||15;if(u===0)none.push(p);else if(u<D)part.push([p,D-u])});
+  const pendN=none.length+part.length;
+  const pb=(p,t)=>'<button class="lk" data-f="'+p.id+'">'+esc(p.nombre)+'</button>'+(t?' (quedan '+t+')':'');
+  $('pend').innerHTML=pendN?'<p><b>'+pendN+(pendN===1?' persona pendiente':' personas pendientes')+' de programar en '+y+'</b></p>'+
+    (none.length?'<p>Sin programar ('+none.length+'): '+none.map(p=>pb(p)).join(', ')+'</p>':'')+
+    (part.length?'<p>Programación parcial ('+part.length+'): '+part.map(([p,t])=>pb(p,t)).join(', ')+'</p>':''):
+    (people.length?'<p><b>Todos tienen sus vacaciones de '+y+' programadas.</b></p>':'');
+  $('pend').classList.toggle('hide',!people.length);
   people.forEach(p=>{tot+=+p.dias||15;used+=usedIn(p,y)});
   Object.entries(occ).forEach(([k,a])=>{if(!k.startsWith(y+''))return;if(a.length>peak){peak=a.length;peakK=k}if(a.length>lim)over++});
   $('stats').innerHTML=[
-    [people.length,'personas'],[used+' / '+tot,'días programados'],[peak?peak+' el '+fmt(parse(peakK)):'0','máximo fuera a la vez'],[over,'días sobre el límite',over>0]
+    [people.length,'personas'],[pendN,'pendientes de programar',pendN>0],[used+' / '+tot,'días programados'],[peak?peak+' el '+fmt(parse(peakK)):'0','máximo fuera a la vez'],[over,'días sobre el límite',over>0]
   ].map(([b,s,w])=>'<div class="stat'+(w?' warn':'')+'"><b>'+esc(b)+'</b><span>'+s+'</span></div>').join('');
 
   // personas
@@ -328,6 +338,7 @@ $('psave').onclick=()=>{
   $('prev').classList.remove('bad');$('prev').textContent=(was?'Cambios guardados':'Periodo agregado')+' para '+p.nombre+'.';
 };
 $('pcan').onclick=()=>{resetPer();preview()};
+$('pend').onclick=e=>{const t=e.target.closest('button');if(!t)return;focusId=t.dataset.f;$('pp').value=focusId;render();$('pft').scrollIntoView({behavior:'smooth',block:'center'})};
 $('people').onclick=e=>{
   const t=e.target.closest('button');if(!t||!ready)return;const ds=t.dataset;
   if(ds.f){focusId=focusId===ds.f?null:ds.f;$('pp').value=focusId||'';render()}
@@ -384,9 +395,9 @@ function buildBook(){
   rows.sort((a,b)=>a[3]-b[3]);per.push(...rows);
   const w1=XLSX.utils.aoa_to_sheet(per,{cellDates:true,dateNF:'dd/mm/yyyy'});w1['!cols']=[{wch:13},{wch:34},{wch:16},{wch:12},{wch:12},{wch:12},{wch:6}];
   XLSX.utils.book_append_sheet(wb,w1,'Vacaciones '+y);
-  const sal=[['Cédula','Nombre','Cargo','Días al año','Programados '+y,'Quedan','Cuenta sábados']];
-  ps.forEach(p=>{const u=usedIn(p,y),D=+p.dias||15;sal.push([p.cedula||'',p.nombre,p.cargo||ROL[p.rol]||'',D,u,D-u,p.sabados?'Sí':'No'])});
-  const w2=XLSX.utils.aoa_to_sheet(sal);w2['!cols']=[{wch:13},{wch:34},{wch:16},{wch:11},{wch:15},{wch:8},{wch:14}];
+  const sal=[['Cédula','Nombre','Cargo','Días al año','Programados '+y,'Quedan','Estado','Cuenta sábados']];
+  ps.forEach(p=>{const u=usedIn(p,y),D=+p.dias||15;sal.push([p.cedula||'',p.nombre,p.cargo||ROL[p.rol]||'',D,u,D-u,u===0?'Sin programar':u<D?'Parcial':u>D?'Excede':'Completo',p.sabados?'Sí':'No'])});
+  const w2=XLSX.utils.aoa_to_sheet(sal);w2['!cols']=[{wch:13},{wch:34},{wch:16},{wch:11},{wch:15},{wch:8},{wch:14},{wch:14}];
   XLSX.utils.book_append_sheet(wb,w2,'Saldos '+y);
   const occ=occupancy(),H=holidays(y),cal=[['Fecha','Día','Festivo','Personas fuera','Quiénes']];
   for(let d=new Date(y,0,1);d.getFullYear()===y;d=add(d,1)){const a=occ[key(d)]||[];cal.push([d,DS[d.getDay()],H[key(d)]||'',a.length,a.map(p=>p.nombre).join(', ')])}
