@@ -95,7 +95,7 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
       <div class="acts" style="margin:0 0 12px;align-items:end">
         <div style="width:120px"><label for="anio">Año</label><select id="anio"></select></div>
         <div style="width:190px"><label for="lim">Alerta si hay más de</label><select id="lim"></select></div>
-        <button class="b g" id="csv">Copiar tabla (Excel)</button><button class="b g" id="cp">Programar como el año anterior</button><button class="b g" id="bk">Respaldo de datos</button>
+        <button class="b" id="xls">Descargar Excel</button><button class="b g" id="csv">Copiar tabla (Excel)</button><button class="b g" id="cp">Programar como el año anterior</button><button class="b g" id="bk">Respaldo de datos</button>
       </div>
       <div class="months" id="months"></div>
       <div class="legend" id="legend"></div>
@@ -377,6 +377,32 @@ $('bki').onclick=async()=>{
   if(o.cfg&&+o.cfg.anio){cfg={anio:+o.cfg.anio,limite:+o.cfg.limite||3};saveCfg()}
   $('bkm').textContent='Listo: '+n+' personas importadas.';$('bkt').value='';
 };
+function buildBook(){
+  const y=+cfg.anio,wb=XLSX.utils.book_new(),ps=[...people].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  const per=[['Cédula','Nombre','Cargo','Inicio','Fin','Regreso','Días']];
+  const rows=[];ps.forEach(p=>(p.periodos||[]).forEach(o=>{const s=span(p,o);if(s.ini.getFullYear()===y||s.fin.getFullYear()===y)rows.push([p.cedula||'',p.nombre,p.cargo||ROL[p.rol]||'',s.ini,s.fin,s.reg,+o.n])}));
+  rows.sort((a,b)=>a[3]-b[3]);per.push(...rows);
+  const w1=XLSX.utils.aoa_to_sheet(per,{cellDates:true,dateNF:'dd/mm/yyyy'});w1['!cols']=[{wch:13},{wch:34},{wch:16},{wch:12},{wch:12},{wch:12},{wch:6}];
+  XLSX.utils.book_append_sheet(wb,w1,'Vacaciones '+y);
+  const sal=[['Cédula','Nombre','Cargo','Días al año','Programados '+y,'Quedan','Cuenta sábados']];
+  ps.forEach(p=>{const u=usedIn(p,y),D=+p.dias||15;sal.push([p.cedula||'',p.nombre,p.cargo||ROL[p.rol]||'',D,u,D-u,p.sabados?'Sí':'No'])});
+  const w2=XLSX.utils.aoa_to_sheet(sal);w2['!cols']=[{wch:13},{wch:34},{wch:16},{wch:11},{wch:15},{wch:8},{wch:14}];
+  XLSX.utils.book_append_sheet(wb,w2,'Saldos '+y);
+  const occ=occupancy(),H=holidays(y),cal=[['Fecha','Día','Festivo','Personas fuera','Quiénes']];
+  for(let d=new Date(y,0,1);d.getFullYear()===y;d=add(d,1)){const a=occ[key(d)]||[];cal.push([d,DS[d.getDay()],H[key(d)]||'',a.length,a.map(p=>p.nombre).join(', ')])}
+  const w3=XLSX.utils.aoa_to_sheet(cal,{cellDates:true,dateNF:'dd/mm/yyyy'});w3['!cols']=[{wch:12},{wch:5},{wch:30},{wch:14},{wch:80}];
+  XLSX.utils.book_append_sheet(wb,w3,'Calendario '+y);
+  return XLSX.write(wb,{bookType:'xlsx',type:'array',cellDates:true});
+}
+$('xls').onclick=async()=>{
+  const b=$('xls'),done=t=>{b.textContent=t;setTimeout(()=>b.textContent='Descargar Excel',3000)};
+  if(typeof XLSX==='undefined'){done('Cargando… intente de nuevo');return}
+  const buf=buildBook(),name='vacaciones-'+cfg.anio+'.xlsx';
+  let dl=null;try{dl=window.claude?await claude.use('downloads'):null}catch(e){}
+  if(dl){try{await dl.save({filename:name,data:new Uint8Array(buf)});done('Descargado')}catch(e){done(e&&e.code==='declined'?'Descarga cancelada':'No se pudo descargar')}return}
+  const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);done('Descargado');
+};
 $('csv').onclick=async()=>{
   const rows=[['Cédula','Nombre','Cargo','Días derecho','Inicio','Fin','Regreso','Días']];
   people.forEach(p=>(p.periodos||[]).forEach(per=>{const s=span(p,per);if(s.ini.getFullYear()===+cfg.anio)rows.push([p.cedula||'',p.nombre,p.cargo||ROL[p.rol],p.dias,key(s.ini),key(s.fin),key(s.reg),per.n])}));
@@ -400,5 +426,6 @@ render();
 })();
 }
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 </body>
 </html>
