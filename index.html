@@ -498,17 +498,17 @@ $('csv').onclick=async()=>{
 };
 
 /* ===== Programación de técnicos ===== */
-const TURN_DEF={T1:{n:'Turno 1',h:'7:00 a 2:45 pm'},T1A:{n:'Turno 1A',h:'8:00 a 3:45 pm'},T3:{n:'Turno 3',h:'10:15 a 6:00 pm'}};
+const TURN_DEF={T1:{n:'Turno 1',h:'7:00 a 2:45 pm'},T1A:{n:'Turno 1A',h:'8:15 a 4:00 pm'},T3:{n:'Turno 3',h:'10:15 a 6:00 pm'}};
 const ZONAS_DEF=[['ACEITES Y ZONA ACEITES',2],['BAÑO',2],['BODEGA 3 ROJA',2],['BOLSA VERDE',2],['CANECAS Y ZONA CANECAS',2],['CORREDORES',2],['BODEGA DE ALMACENAMIENTO CAJAS Y ZONA HERRAMIENTA ESPECIAL (ESMERIL, PRENSAS, MONTALLANTAS)',1],['CASILLERO',1],['COMPRESOR Y PLANTA DE AGUA',1],['LAVADORA DE PIEZAS Y BODEGA 3 ROJA',1],['MAQUINA DE GASES PASILLO PRIMEROS AUXILIOS',1],['OFICINAS E INSUMOS',1]];
 const AREAS=['','TCS','ALISTAMIENTO','RECEPCION','AGENDADAS-GARANTIAS'];
 const TK=['T1','T1A','T3'];
-let pcfg={turnos:JSON.parse(JSON.stringify(TURN_DEF)),zonas:ZONAS_DEF.map(([n,c])=>({n,c,f:[]})),tec:{},rotA:true};
+let pcfg={turnos:JSON.parse(JSON.stringify(TURN_DEF)),zonas:ZONAS_DEF.map(([n,c])=>({n,c,f:[]})),tec:{},rotA:false};
 let pmonths={},tab='vac';
 const LSP='vac-prog-v1';
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const tn=c=>(pcfg.turnos[c]&&pcfg.turnos[c].n)||c;
 const th=c=>(pcfg.turnos[c]&&pcfg.turnos[c].h)||'';
-function mergeCfg(o){if(!o)return;pcfg={turnos:{...JSON.parse(JSON.stringify(TURN_DEF)),...(o.turnos||{})},zonas:Array.isArray(o.zonas)?o.zonas.map(z=>({n:String(z.n||''),c:+z.c||0,f:Array.isArray(z.f)?[...z.f]:[]})):pcfg.zonas,tec:JSON.parse(JSON.stringify(o.tec||{})),rotA:o.rotA!==false}}
+function mergeCfg(o){if(!o)return;pcfg={turnos:{...JSON.parse(JSON.stringify(TURN_DEF)),...(o.turnos||{})},zonas:Array.isArray(o.zonas)?o.zonas.map(z=>({n:String(z.n||''),c:+z.c||0,f:Array.isArray(z.f)?[...z.f]:[]})):pcfg.zonas,tec:JSON.parse(JSON.stringify(o.tec||{})),rotA:o.rotA===true}}
 function plsLoad(){try{const o=JSON.parse(localStorage.getItem(LSP)||'null');if(o){mergeCfg(o.cfg);pmonths=o.months||{}}}catch(e){}}
 function plsSave(){try{localStorage.setItem(LSP,JSON.stringify({cfg:pcfg,months:pmonths}))}catch(e){}}
 async function savePcfg(){renderProg();if(mode==='db'){try{await db.doc('prog/config').set(JSON.parse(JSON.stringify(pcfg)))}catch(e){status('No se pudo guardar la configuración')}}else plsSave()}
