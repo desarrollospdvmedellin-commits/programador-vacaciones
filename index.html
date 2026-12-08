@@ -160,6 +160,7 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
       <button class="b" id="pgen">Generar este mes</button>
       <button class="b" id="prep">Reprogramar desde este mes</button>
       <button class="b g" id="pgenY">Generar todo el año</button>
+      <button class="b g" id="pxlsm">Descargar Excel del mes</button>
       <button class="b g" id="pxls">Descargar Excel del año</button>
       <button class="b g" id="pcfgb">Turnos y zonas TPM</button>
     </div>
@@ -679,8 +680,8 @@ $('pcfg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
   if(d.zx!=null){pcfg.zonas.splice(+d.zx,1);savePcfg()}
   else if(d.zfx){const[i,id]=d.zfx.split('|');pcfg.zonas[+i].f=pcfg.zonas[+i].f.filter(x=>x!==id);savePcfg()}
   else if(b.id==='zadd'){pcfg.zonas.push({n:'NUEVA ZONA',c:1,f:[]});savePcfg()}});
-$('pxls').onclick=async()=>{
-  const b=$('pxls'),done=t=>{b.textContent=t;setTimeout(()=>b.textContent='Descargar Excel del año',3000)};
+const exportProg=async(only,b,lbl)=>{
+  const done=t=>{b.textContent=t;setTimeout(()=>b.textContent=lbl,3000)};
   if(typeof XLSX==='undefined'){done('Cargando… intente de nuevo');return}
   const y=+cfg.anio,T=techs(),wb=XLSX.utils.book_new();let n=0;
   const LET={T1:'A',T3:'B',T1A:'C'};
@@ -689,7 +690,7 @@ $('pxls').onclick=async()=>{
   const ZC=['5BC0EB','FFFF00','FF0000','FF33CC','00E05A','BFBFBF','FFC000','B4C7E7','A9D08E','FF6600','F8CBAD','DDEBF7','C9A0DC','FFE699'];
   const bd={top:{style:'thin',color:{rgb:'000000'}},bottom:{style:'thin',color:{rgb:'000000'}},left:{style:'thin',color:{rgb:'000000'}},right:{style:'thin',color:{rgb:'000000'}}};
   const st=(o={})=>({font:{name:'Calibri',sz:o.sz||10,bold:!!o.b,color:{rgb:o.fc||'000000'}},alignment:{horizontal:o.h||'center',vertical:o.v||'center',wrapText:true},border:o.nb?undefined:bd,...(o.fill?{fill:{patternType:'solid',fgColor:{rgb:o.fill}}}:{})});
-  for(let m=0;m<12;m++){const k=y+'-'+pad(m+1),M=pmonths[k];if(!M)continue;n++;const last=new Date(y,m+1,0).getDate(),MU=MES[m].toUpperCase();
+  for(let m=0;m<12;m++){if(only!=null&&m!==only)continue;const k=y+'-'+pad(m+1),M=pmonths[k];if(!M)continue;n++;const last=new Date(y,m+1,0).getDate(),MU=MES[m].toUpperCase();
     const ws={},merges=[],put=(r,c,v,s)=>{ws[XLSX.utils.encode_cell({r,c})]={v:v==null?'':v,t:typeof v==='number'?'n':'s',s}};
     const H=st({b:true,fill:'D9D9D9'});
     ['NOMBRE','CATEGORÍA','1-15 '+MU,'16-'+last+' '+MU,'AREA'].forEach((h,c)=>put(0,c,h,H));
@@ -718,13 +719,15 @@ $('pxls').onclick=async()=>{
     ws['!cols']=[{wch:30},{wch:12},{wch:16},{wch:16},{wch:16},{wch:3},{wch:30},{wch:30}];
     ws['!rows']=Array.from({length:lastRow+1},(_,i)=>({hpt:i===0?18:30}));
     XLSX.utils.book_append_sheet(wb,ws,MU)}
-  if(!n){done('Primero genere la programación');return}
-  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'}),name='programacion-tecnicos-'+y+'.xlsx';
+  if(!n){done(only!=null?'Primero genere este mes':'Primero genere la programación');return}
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'}),name='programacion-tecnicos-'+(only!=null?MES[only]+'-':'')+y+'.xlsx';
   let dl=null;try{dl=window.claude?await claude.use('downloads'):null}catch(e){}
   if(dl){try{await dl.save({filename:name,data:new Uint8Array(buf)});done('Descargado')}catch(e){done(e&&e.code==='declined'?'Descarga cancelada':'No se pudo descargar')}return}
   const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);done('Descargado');
 };
 
+$('pxls').onclick=()=>exportProg(null,$('pxls'),'Descargar Excel del año');
+$('pxlsm').onclick=()=>exportProg(pm(),$('pxlsm'),'Descargar Excel del mes');
 /* arranque */
 render();
 (async()=>{
