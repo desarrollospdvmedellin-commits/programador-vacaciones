@@ -13,7 +13,7 @@
    PICTURE: los doce meses como mapa de calor de ocupación; festivos en vino tinto.
    COLOUR and TYPE: rosa pálido, tinta oscura, verde azulado para ocupación, vino para festivos y alertas; Libre Franklin.
    LAYOUT: título y cifras arriba, calendario grande a la izquierda, personas y formularios a la derecha. */
-:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f4e9e4);--mut:light-dark(#6b5d58,#b09f98);--card:light-dark(#fff,#2a201c);--line:light-dark(#f0c9bf,#3d302a);--teal:#0d7680;--cl:light-dark(#990f3d,#ff6f94);--o1:light-dark(#d3eaeb,#16393c);--o2:light-dark(#8cc5c8,#1f5d63);--o3:light-dark(#3f9ea4,#2c8a92);--o4:#0d7680}
+:root{--sh:0 1px 2px rgba(60,20,10,.06),0 6px 18px rgba(60,20,10,.07);color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f4e9e4);--mut:light-dark(#6b5d58,#b09f98);--card:light-dark(#fff,#2a201c);--line:light-dark(#f0c9bf,#3d302a);--teal:#0d7680;--cl:light-dark(#990f3d,#ff6f94);--o1:light-dark(#d3eaeb,#16393c);--o2:light-dark(#8cc5c8,#1f5d63);--o3:light-dark(#3f9ea4,#2c8a92);--o4:#0d7680}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
@@ -24,13 +24,14 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between}
 .sub{color:var(--mut);margin:6px 0 0}
 .stats{display:flex;flex-wrap:wrap;gap:10px 26px}
-.stat b{display:block;font-size:28px;font-weight:800;line-height:1.1;white-space:nowrap}.stat span{font-size:13px;color:var(--mut)}
+.stat{background:var(--card);border-radius:14px;padding:12px 16px;min-width:130px;box-shadow:var(--sh)}.stat b{display:block;font-size:26px;font-weight:800;line-height:1.1;white-space:nowrap}.stat span{font-size:13px;color:var(--mut)}
+.stat.warn{box-shadow:inset 0 0 0 2px var(--cl),var(--sh)}
 .stat.warn b{color:var(--cl)}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;margin-top:22px}
 @media(max-width:1050px){.grid{grid-template-columns:minmax(0,1fr)}}
 .months{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:14px}
-.mo{background:var(--card);border-radius:10px;padding:10px 10px 12px}
-.mo h3{margin:0 0 6px;font-size:15px;font-weight:800;text-transform:capitalize}
+.mo{background:var(--card);border-radius:14px;padding:12px 12px 14px;box-shadow:var(--sh)}
+.mo h3{margin:0 0 8px;font-size:15px;font-weight:800;text-transform:capitalize;color:var(--teal)}
 .wk,.dd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .wk span{font-size:13px;color:var(--mut);text-align:center}
 .d{aspect-ratio:1;border:0;border-radius:5px;font:600 13px/1 inherit;font-family:inherit;color:var(--ink);background:transparent;cursor:pointer;padding:0;position:relative}
@@ -44,8 +45,22 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .d.today::after{content:"";position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
 .legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--mut);margin:14px 0 0;align-items:center}
 .sw{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:5px}
-.panel{background:var(--card);border-radius:10px;padding:16px;margin-bottom:16px}
-.detail{background:var(--card);border-radius:10px;padding:14px 16px;margin-top:14px}
+.panel{background:var(--card);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:var(--sh)}
+.detail{background:var(--card);border-radius:14px;padding:16px 18px;margin-top:14px;box-shadow:var(--sh)}
+.pgh{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.big{font-size:40px;font-weight:800;line-height:1;color:var(--cl);vertical-align:-4px}.pgt{font-weight:800;font-size:17px}
+.pgr{flex:1 1 220px;max-width:360px}.pgr small{color:var(--mut);font-size:13px}
+.prog{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-bottom:4px}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--o3),var(--teal));border-radius:6px}
+.grp{margin-top:12px}.grp h4{margin:0 0 8px;font-size:14px;font-weight:800;display:flex;align-items:center;gap:7px}.grp h4 em{font-style:normal;background:var(--bg);border-radius:20px;padding:1px 9px;font-size:13px}.grp h4 small{font-weight:400;color:var(--mut)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}.dot.dn{background:var(--cl)}.dot.dp{background:#d99a1e}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:3px 10px 3px 3px;border-radius:20px;border:1px solid var(--line);background:light-dark(#fff8f6,#241b18);color:var(--ink);font:600 13px inherit;font-family:inherit;cursor:pointer;max-width:100%}
+.pill:hover{border-color:var(--teal);background:light-dark(#eef7f7,#16393c)}
+.pill .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;background:var(--cl)}
+.pill.pt .av{background:#d99a1e}
+.bd{flex:none;background:#d99a1e;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px}
+.okm{margin:6px 0 0;color:var(--teal);font-weight:600}
 .detail p{margin:4px 0}
 label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
 input,select{width:100%;font:16px inherit;font-family:inherit;padding:9px 10px;min-height:44px;border:1px solid var(--line);border-radius:7px;background:light-dark(#fff,#1f1815);color:var(--ink)}
@@ -60,7 +75,8 @@ button.dang{background:var(--cl)}
 .per{border-top:1px solid var(--line);padding:12px 0}
 .per:first-child{border-top:0}
 .ph{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.ph button{background:none;border:0;padding:0;font:800 16px inherit;font-family:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.ph button{background:none;border:0;padding:0;font:800 16px inherit;font-family:inherit;color:var(--ink);cursor:pointer;text-align:left;display:flex;align-items:center;gap:9px}
+.av.ap{background:#d99a1e}.av.ok{background:var(--teal)}
 .ph small{color:var(--mut);font-size:13px;white-space:nowrap}
 .bar{height:8px;border-radius:4px;background:var(--line);margin:6px 0;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
 .bar i.full{background:var(--cl)}
@@ -244,11 +260,14 @@ function render(){
   const none=[],part=[];
   [...people].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).forEach(p=>{const u=usedIn(p,y),D=+p.dias||15;if(u===0)none.push(p);else if(u<D)part.push([p,D-u])});
   const pendN=none.length+part.length;
-  const pb=(p,t)=>'<button class="lk" data-f="'+p.id+'">'+esc(p.nombre)+'</button>'+(t?' (quedan '+t+')':'');
-  $('pend').innerHTML=pendN?'<p><b>'+pendN+(pendN===1?' persona pendiente':' personas pendientes')+' de programar en '+y+'</b></p>'+
-    (none.length?'<p>Sin programar ('+none.length+'): '+none.map(p=>pb(p)).join(', ')+'</p>':'')+
-    (part.length?'<p>Programación parcial ('+part.length+'): '+part.map(([p,t])=>pb(p,t)).join(', ')+'</p>':''):
-    (people.length?'<p><b>Todos tienen sus vacaciones de '+y+' programadas.</b></p>':'');
+  const ini=n=>n.trim().split(/\s+/).filter((w,i,a)=>i===0||i===(a.length>=3?a.length-2:1)).map(w=>w[0]).join('').toUpperCase();
+  const pb=(p,t)=>'<button class="pill'+(t?' pt':'')+'" data-f="'+p.id+'" title="'+esc(p.nombre)+(t?' · quedan '+t+' días':'')+'"><span class="av">'+esc(ini(p.nombre))+'</span><span class="nm">'+esc(p.nombre)+'</span>'+(t?'<span class="bd">'+t+' d</span>':'')+'</button>';
+  const doneN=people.length-pendN,pc=people.length?Math.round(doneN/people.length*100):0;
+  $('pend').innerHTML=people.length?'<div class="pgh"><div><span class="big">'+pendN+'</span> <span class="pgt">'+(pendN===1?'persona pendiente':'personas pendientes')+' de programar en '+y+'</span></div>'+
+    '<div class="pgr"><div class="prog"><i style="width:'+pc+'%"></i></div><small>'+doneN+' de '+people.length+' con vacaciones completas · '+pc+'%</small></div></div>'+
+    (none.length?'<div class="grp"><h4><span class="dot dn"></span>Sin programar <em>'+none.length+'</em></h4><div class="pills">'+none.map(p=>pb(p)).join('')+'</div></div>':'')+
+    (part.length?'<div class="grp"><h4><span class="dot dp"></span>Programación parcial <em>'+part.length+'</em><small> · días que les faltan</small></h4><div class="pills">'+part.map(([p,t])=>pb(p,t)).join('')+'</div></div>':'')+
+    (pendN?'':'<p class="okm">Todo el equipo tiene sus vacaciones de '+y+' programadas.</p>'):'';
   $('pend').classList.toggle('hide',!people.length);
   people.forEach(p=>{tot+=+p.dias||15;used+=usedIn(p,y)});
   Object.entries(occ).forEach(([k,a])=>{if(!k.startsWith(y+''))return;if(a.length>peak){peak=a.length;peakK=k}if(a.length>lim)over++});
@@ -261,7 +280,7 @@ function render(){
   $('people').innerHTML=ps.length?ps.map(p=>{
     const u=usedIn(p,y),D=+p.dias||15,pc=Math.min(100,u/D*100);
     const pers=(p.periodos||[]).map((per,i)=>({per,i,s:span(p,per)})).filter(o=>o.s.ini.getFullYear()===y||o.s.fin.getFullYear()===y).sort((a,b)=>a.s.ini-b.s.ini);
-    return '<div class="per'+(p.id===focusId?' focus':'')+'"><div class="ph"><button data-f="'+p.id+'">'+esc(p.nombre)+'</button><small>'+esc(p.cargo||ROL[p.rol]||'')+' · '+(p.sabados?'lun–sáb':'lun–vie')+'</small></div>'+
+    return '<div class="per'+(p.id===focusId?' focus':'')+'"><div class="ph"><button data-f="'+p.id+'"><span class="av'+(u===0?'':u<D?' ap':' ok')+'">'+esc(ini(p.nombre))+'</span>'+esc(p.nombre)+'</button><small>'+esc(p.cargo||ROL[p.rol]||'')+' · '+(p.sabados?'lun–sáb':'lun–vie')+'</small></div>'+
       '<div class="bar"><i class="'+(u>D?'full':'')+'" style="width:'+pc+'%"></i></div>'+
       '<div style="font-size:14px">'+u+' de '+D+' días programados · <b'+(u>D?' style="color:var(--cl)"':'')+'>'+(D-u>=0?'quedan '+(D-u):'excede '+(u-D))+'</b></div>'+
       '<div class="chips">'+pers.map(o=>'<span class="chip">'+fmt(o.s.ini)+' – '+fmt(o.s.fin)+' · '+o.s.n+' d<button data-ep="'+p.id+'|'+o.i+'" aria-label="Editar periodo" title="Editar">✎</button><button data-dp="'+p.id+'|'+o.i+'" aria-label="Borrar periodo" title="Borrar">×</button></span>').join('')+'</div>'+
