@@ -158,6 +158,7 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
     <div class="acts ptool">
       <div style="width:170px"><label for="pm">Mes</label><select id="pm"></select></div>
       <button class="b" id="pgen">Generar este mes</button>
+      <button class="b" id="prep">Reprogramar desde este mes</button>
       <button class="b g" id="pgenY">Generar todo el año</button>
       <button class="b g" id="pxls">Descargar Excel del año</button>
       <button class="b g" id="pcfgb">Turnos y zonas TPM</button>
@@ -662,6 +663,7 @@ const confirm2=(b,txt,fn)=>{if(b.dataset.ok){delete b.dataset.ok;b.textContent=b
 $('pgen').onclick=()=>{if(!ready)return;const y=+cfg.anio,m=pm(),k=y+'-'+pad(m+1),go=()=>{pmonths[k]=generate(y,m);saveMonth(k);renderProg()};
   if(pmonths[k])confirm2($('pgen'),'Reemplaza lo que hay. Toque otra vez',go);else go()};
 $('pgenY').onclick=()=>{if(!ready)return;const y=+cfg.anio;confirm2($('pgenY'),'Reemplaza todo el año. Toque otra vez',async()=>{for(let m=0;m<12;m++){const k=y+'-'+pad(m+1);pmonths[k]=generate(y,m);await saveMonth(k)}renderProg()})};
+$('prep').onclick=()=>{if(!ready)return;const y=+cfg.anio,m0=pm();confirm2($('prep'),'Rehace de '+MES[m0]+' a diciembre. Toque otra vez',async()=>{for(let m=m0;m<12;m++){const k=y+'-'+pad(m+1);pmonths[k]=generate(y,m);await saveMonth(k)}renderProg();$('pnote').textContent='Reprogramado de '+MES[m0]+' a diciembre con las vacaciones, los técnicos y las reglas actuales. Los meses anteriores no cambiaron.'})};
 $('pcfgb').onclick=()=>{$('pcfg').classList.toggle('hide');renderProg()};
 $('pcfg').addEventListener('change',e=>{const t=e.target,d=t.dataset;if(!ready)return;
   if(d.tn)pcfg.turnos[d.tn]={...pcfg.turnos[d.tn],n:t.value.trim()||TURN_DEF[d.tn].n};
