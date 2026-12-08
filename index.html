@@ -570,7 +570,14 @@ function generate(y,m){
     const c=order.filter(o=>!used.has(o.p.id)&&ok(o.p,q,t)).sort((x,z)=>cnt[x.p.id]-cnt[z.p.id]||x.i-z.i)[0];return c?c.p:null};
   const take=(r,p)=>{if(p){P[r]=p.id;used.add(p.id);cnt[p.id]++}else P[r]=''};
   const A1=best(0,'T1');take('a1',A1);used.delete(A1&&A1.id);const C2=best(1,'T3',A1);take('c2',C2);
-  const C1=best(0,'T3');take('c1',C1);used.delete(C1&&C1.id);const A2=best(1,'T1',C1);take('a2',A2);
+  // segundo técnico: cierra del 1 al 15 (Turno 3) y abre del 16 al fin (Turno 1); si hace falta, intercambia su 2ª quincena con un compañero del mismo tipo
+  const fix=p=>!!((ct[p.id]||{}).tf);
+  const cands=order.filter(o=>!used.has(o.p.id)&&ok(o.p,0,'T3')&&!fix(o.p)&&halfInfo(o.p,vs[o.p.id],y,m,1).v===0).sort((x,z)=>cnt[x.p.id]-cnt[z.p.id]||x.i-z.i);
+  let Y=null;
+  for(const o of cands){const p=o.p,r=a[p.id];if(r.q2==='T1'){Y=p;break}
+    const z=T.find(q=>q!==p&&catOf(q)===catOf(p)&&!used.has(q.id)&&a[q.id].q2==='T1'&&a[q.id].ar!=='TCS'&&!fix(q));
+    if(z){const t=r.q2;r.q2='T1';a[z.id].q2=t;Y=p;break}}
+  if(Y){take('c1',Y);P.a2=Y.id}else{const C1=best(0,'T3');take('c1',C1);used.delete(C1&&C1.id);const A2=best(1,'T1',C1);take('a2',A2)}
   return{a,p:P,gen:Date.now()};
 }
 const pm=()=>+$('pm').value||0;
@@ -666,14 +673,41 @@ $('pxls').onclick=async()=>{
   const b=$('pxls'),done=t=>{b.textContent=t;setTimeout(()=>b.textContent='Descargar Excel del año',3000)};
   if(typeof XLSX==='undefined'){done('Cargando… intente de nuevo');return}
   const y=+cfg.anio,T=techs(),wb=XLSX.utils.book_new();let n=0;
-  for(let m=0;m<12;m++){const k=y+'-'+pad(m+1),M=pmonths[k];if(!M)continue;n++;const last=new Date(y,m+1,0).getDate();
-    const rows=[['Nombre','Categoría','1-15 '+MES[m].toUpperCase(),'16-'+last+' '+MES[m].toUpperCase(),'Área','Zona TPM','Vacaciones','Puertas 1-15','Puertas 16-'+last]];const P=M.p||{};
-    T.forEach(p=>{const r=M.a[p.id]||{},vs=vacSet(p),h1=halfInfo(p,vs,y,m,0),h2=halfInfo(p,vs,y,m,1);
-      const lab=(c,hi)=>hi.w>0&&hi.v>=hi.w?'VACACIONES':c?tn(c)+' ('+th(c)+')':'';
-      rows.push([p.nombre,catOf(p),lab(r.q1,h1),lab(r.q2,h2),r.ar||'',r.z||'',h1.v+h2.v?(h1.v+h2.v)+' días':'',P.a1===p.id?'ABRE':P.c1===p.id?'CIERRA':'',P.a2===p.id?'ABRE':P.c2===p.id?'CIERRA':''])});
-    rows.push([]);TK.forEach(c=>rows.push([tn(c),th(c)]));
-    const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:34},{wch:10},{wch:26},{wch:26},{wch:22},{wch:44},{wch:12},{wch:13},{wch:13}];
-    XLSX.utils.book_append_sheet(wb,ws,MES[m].toUpperCase())}
+  const LET={T1:'A',T3:'B',T1A:'C'};
+  const ZK=[['lavadora','FF6600'],['aceite','5BC0EB'],['baño','FFFF00'],['almacenamiento','FF33CC'],['roja','FF0000'],['verde','00E05A'],['caneca','BFBFBF'],['corredor','FFC000'],['gases','F8CBAD'],['oficina','DDEBF7'],['casillero','B4C7E7'],['compresor','A9D08E']];
+  const zcol=(z,zi)=>{const l=z.toLowerCase(),f=ZK.find(([k])=>l.includes(k));return f?f[1]:ZC[(zi<0?0:zi)%ZC.length]};
+  const ZC=['5BC0EB','FFFF00','FF0000','FF33CC','00E05A','BFBFBF','FFC000','B4C7E7','A9D08E','FF6600','F8CBAD','DDEBF7','C9A0DC','FFE699'];
+  const bd={top:{style:'thin',color:{rgb:'000000'}},bottom:{style:'thin',color:{rgb:'000000'}},left:{style:'thin',color:{rgb:'000000'}},right:{style:'thin',color:{rgb:'000000'}}};
+  const st=(o={})=>({font:{name:'Calibri',sz:o.sz||10,bold:!!o.b,color:{rgb:o.fc||'000000'}},alignment:{horizontal:o.h||'center',vertical:o.v||'center',wrapText:true},border:o.nb?undefined:bd,...(o.fill?{fill:{patternType:'solid',fgColor:{rgb:o.fill}}}:{})});
+  for(let m=0;m<12;m++){const k=y+'-'+pad(m+1),M=pmonths[k];if(!M)continue;n++;const last=new Date(y,m+1,0).getDate(),MU=MES[m].toUpperCase();
+    const ws={},merges=[],put=(r,c,v,s)=>{ws[XLSX.utils.encode_cell({r,c})]={v:v==null?'':v,t:typeof v==='number'?'n':'s',s}};
+    const H=st({b:true,fill:'D9D9D9'});
+    ['NOMBRE','CATEGORÍA','1-15 '+MU,'16-'+last+' '+MU,'AREA'].forEach((h,c)=>put(0,c,h,H));
+    put(0,6,'ROTACIÓN TPM '+y,H);put(0,7,MU,H);
+    T.forEach((p,i)=>{const r=M.a[p.id]||{},vs=vacSet(p),h1=halfInfo(p,vs,y,m,0),h2=halfInfo(p,vs,y,m,1),cat=catOf(p);
+      const fill=r.ar==='TCS'||cat==='A'?'FFFF00':cat==='C'?'FCE4D6':undefined;
+      const lab=(c,hi)=>hi.w>0&&hi.v>=hi.w?'VAC':LET[c]||c||'';
+      const area=r.ar||(h1.v+h2.v?'v':'');
+      put(i+1,0,p.nombre.toUpperCase(),st({b:true,fill}));put(i+1,1,cat,st({fill}));put(i+1,2,lab(r.q1,h1),st({fill}));put(i+1,3,lab(r.q2,h2),st({fill}));put(i+1,4,area,st({b:true,fill}))});
+    // TPM: ordenado por zona
+    const zl=(pcfg.zonas||[]).map(z=>z.n),rowsZ=T.filter(p=>(M.a[p.id]||{}).z).sort((a,b)=>zl.indexOf(M.a[a.id].z)-zl.indexOf(M.a[b.id].z));
+    rowsZ.forEach((p,i)=>{const z=M.a[p.id].z,zi=zl.indexOf(z),zc=zcol(z,zi);put(i+1,6,p.nombre.toUpperCase(),st({h:'left'}));put(i+1,7,z,st({h:'left',fill:zc,fc:zc==='FF0000'?'FFFFFF':'000000'}))});
+    let r0=Math.max(T.length,rowsZ.length)+3;
+    put(r0,0,'" El horario de apertura y cierre del pdv ( con clave y llaves) prima sobre este horario"',st({b:true}));merges.push({s:{r:r0,c:0},e:{r:r0+2,c:1}});
+    ['T1','T3','T1A'].forEach((c,i)=>{put(r0+i,2,'Turno '+LET[c],st({b:true}));put(r0+i,3,th(c).replace(/ ?a ?/,' - ').replace(/ ?pm/i,''),st({b:true}));put(r0+i,4,c==='T3'?'Almuerza a las 12:15pm':'Almuerza a las 11:30',st({b:true}))});
+    for(let rr=r0;rr<r0+3;rr++)for(let cc=0;cc<5;cc++){const a=XLSX.utils.encode_cell({r:rr,c:cc});if(!ws[a])put(rr,cc,'',st({b:true}))}
+    const r1=r0+4,P=M.p||{};
+    put(r1,0,'APERTURA Y CIERRE DE REJAS',st({b:true}));merges.push({s:{r:r1,c:0},e:{r:r1,c:3}});for(let cc=1;cc<4;cc++)put(r1,cc,'',st({b:true}));
+    ['NOMBRE','TURNO','1-15 '+MU,'16-'+last+' '+MU].forEach((h,c)=>put(r1+1,c,h,st({b:true})));
+    const dp=[];['a1','c1','a2','c2'].forEach(x=>{if(P[x]&&!dp.includes(P[x]))dp.push(P[x])});
+    dp.forEach((id,i)=>{const p=people.find(q=>q.id===id);if(!p)return;const r=M.a[id]||{};
+      put(r1+2+i,0,p.nombre.toUpperCase(),st({b:true,fill:i%2?undefined:'D9D9D9'}));put(r1+2+i,1,[LET[r.q1],LET[r.q2]].filter(Boolean).join(' / '),st({}));
+      put(r1+2+i,2,P.a1===id?'ABRE':P.c1===id?'CIERRA':'',st({}));put(r1+2+i,3,P.a2===id?'ABRE':P.c2===id?'CIERRA':'',st({}))});
+    const lastRow=r1+2+dp.length;
+    ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:lastRow,c:7}});ws['!merges']=merges;
+    ws['!cols']=[{wch:30},{wch:12},{wch:16},{wch:16},{wch:16},{wch:3},{wch:30},{wch:30}];
+    ws['!rows']=Array.from({length:lastRow+1},(_,i)=>({hpt:i===0?18:30}));
+    XLSX.utils.book_append_sheet(wb,ws,MU)}
   if(!n){done('Primero genere la programación');return}
   const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'}),name='programacion-tecnicos-'+y+'.xlsx';
   let dl=null;try{dl=window.claude?await claude.use('downloads'):null}catch(e){}
@@ -697,6 +731,6 @@ render();
 })();
 }
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" defer></script>
 </body>
 </html>
