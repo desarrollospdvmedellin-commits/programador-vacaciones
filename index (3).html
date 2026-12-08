@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Programador de vacaciones</title>
+<meta name="claude:search" content="Programador anual de vacaciones para técnicos y personal de un centro de servicio, con calendario de Colombia y festivos. Se agregan personas, se programan periodos parciales de vacaciones y se ve el saldo de días de cada uno. Un calendario de doce meses colorea cada día según cuántas personas están fuera y, al pasar el cursor, muestra quiénes son, como un planeador de pared o mapa de calor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo, clara y sobria, como un planeador de pared de oficina.
+   IDEA: el planeador anual impreso donde se marcan las vacaciones del equipo.
+   PICTURE: los doce meses como mapa de calor de ocupación; festivos en vino tinto.
+   COLOUR and TYPE: rosa pálido, tinta oscura, verde azulado para ocupación, vino para festivos y alertas; Libre Franklin.
+   LAYOUT: título y cifras arriba, calendario grande a la izquierda, personas y formularios a la derecha. */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f4e9e4);--mut:light-dark(#6b5d58,#b09f98);--card:light-dark(#fff,#2a201c);--line:light-dark(#f0c9bf,#3d302a);--teal:#0d7680;--cl:light-dark(#990f3d,#ff6f94);--o1:light-dark(#d3eaeb,#16393c);--o2:light-dark(#8cc5c8,#1f5d63);--o3:light-dark(#3f9ea4,#2c8a92);--o4:#0d7680}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+.wrap{max-width:1400px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;font-weight:800;margin:0;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px;font-weight:800}
+.top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between}
+.sub{color:var(--mut);margin:6px 0 0}
+.stats{display:flex;flex-wrap:wrap;gap:10px 26px}
+.stat b{display:block;font-size:28px;font-weight:800;line-height:1.1;white-space:nowrap}.stat span{font-size:13px;color:var(--mut)}
+.stat.warn b{color:var(--cl)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;margin-top:22px}
+@media(max-width:1050px){.grid{grid-template-columns:minmax(0,1fr)}}
+.months{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:14px}
+.mo{background:var(--card);border-radius:10px;padding:10px 10px 12px}
+.mo h3{margin:0 0 6px;font-size:15px;font-weight:800;text-transform:capitalize}
+.wk,.dd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.wk span{font-size:13px;color:var(--mut);text-align:center}
+.d{aspect-ratio:1;border:0;border-radius:5px;font:600 13px/1 inherit;font-family:inherit;color:var(--ink);background:transparent;cursor:pointer;padding:0;position:relative}
+.d:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+.d.sun{color:var(--mut);font-weight:400}
+.d.hol{color:var(--cl);font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.d.l1{background:var(--o1)}.d.l2{background:var(--o2)}.d.l3{background:var(--o3);color:#fff}.d.l4{background:var(--o4);color:#fff}
+.d.over{background:var(--cl);color:#fff}
+.d.me{box-shadow:inset 0 0 0 2px var(--ink)}
+.d.sel{outline:3px solid var(--ink);outline-offset:0}
+.d.today::after{content:"";position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--mut);margin:14px 0 0;align-items:center}
+.sw{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:5px}
+.panel{background:var(--card);border-radius:10px;padding:16px;margin-bottom:16px}
+.detail{background:var(--card);border-radius:10px;padding:14px 16px;margin-top:14px}
+.detail p{margin:4px 0}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+input,select{width:100%;font:16px inherit;font-family:inherit;padding:9px 10px;min-height:44px;border:1px solid var(--line);border-radius:7px;background:light-dark(#fff,#1f1815);color:var(--ink)}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-top:10px}.chk input{width:22px;min-height:22px;height:22px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+button.b{font:600 15px inherit;font-family:inherit;min-height:44px;padding:0 16px;border-radius:7px;border:0;background:var(--teal);color:#fff;cursor:pointer}
+button.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.dang{background:var(--cl)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.prev{font-size:14px;margin-top:10px;padding:9px 11px;border-radius:7px;background:light-dark(#f3f9f9,#1a2a2b)}
+.prev.bad{background:light-dark(#fbe7ec,#3a1a22);color:var(--cl)}
+.per{border-top:1px solid var(--line);padding:12px 0}
+.per:first-child{border-top:0}
+.ph{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ph button{background:none;border:0;padding:0;font:800 16px inherit;font-family:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.ph small{color:var(--mut);font-size:13px;white-space:nowrap}
+.bar{height:8px;border-radius:4px;background:var(--line);margin:6px 0;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
+.bar i.full{background:var(--cl)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:2px;font-size:13px;border:1px solid var(--line);border-radius:20px;padding:0 2px 0 10px;white-space:nowrap}
+.chip button{background:none;border:0;color:var(--mut);cursor:pointer;min-width:30px;min-height:30px;font:inherit;font-size:15px}
+.mini{display:flex;gap:6px;margin-top:6px}.mini button{background:none;border:0;color:var(--teal);font:600 13px inherit;font-family:inherit;cursor:pointer;padding:6px 0;margin-right:10px}
+.mini button.x{color:var(--cl)}
+.focus{outline:2px solid var(--teal);outline-offset:6px;border-radius:4px}
+.empty{color:var(--mut);font-size:15px}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+#st{font-size:13px;color:var(--mut)}
+textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
+.hide{display:none}
+.lk{background:none;border:0;padding:4px 0;color:var(--teal);font:600 13px inherit;font-family:inherit;cursor:pointer;text-decoration:underline}
+.tip{position:fixed;z-index:9;pointer-events:none;max-width:280px;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 12px;font-size:14px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.tip b{display:block}.tip ul{margin:4px 0 0;padding-left:16px}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Vacaciones <span id="yt">2027</span></h1>
+      <p class="sub">Técnicos y personal del centro de servicio · calendario de Colombia con festivos · <span id="st">Conectando…</span></p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div class="grid">
+    <section>
+      <div class="acts" style="margin:0 0 12px;align-items:end">
+        <div style="width:120px"><label for="anio">Año</label><select id="anio"></select></div>
+        <div style="width:190px"><label for="lim">Alerta si hay más de</label><select id="lim"></select></div>
+        <button class="b g" id="csv">Copiar tabla (Excel)</button><button class="b g" id="cp">Programar como el año anterior</button>
+      </div>
+      <div class="months" id="months"></div>
+      <div class="legend" id="legend"></div>
+      <div class="detail" id="detail"><p class="empty">Toque un día para ver quién está de vacaciones. Si tiene una persona seleccionada, el día también queda como fecha de inicio del periodo.</p></div>
+      <textarea id="csvt" class="hide" readonly></textarea>
+      <div class="tip hide" id="tip" role="tooltip"></div>
+    </section>
+
+    <aside>
+      <div class="panel">
+        <h2 id="pft">Programar vacaciones</h2>
+        <label for="pp">Persona</label><select id="pp"></select>
+        <div class="row">
+          <div><label for="pi">Desde</label><input type="date" id="pi"></div>
+          <div><label for="pn">Días a tomar</label><input type="number" id="pn" min="1" max="60" value="15"></div>
+        </div>
+        <div class="prev" id="prev">Elija persona, fecha de inicio y días.</div>
+        <div class="acts"><button class="b" id="psave">Agregar periodo</button><button class="b g hide" id="pcan">Cancelar</button></div>
+      </div>
+
+      <div class="panel">
+        <h2>Personas</h2>
+        <div id="people"></div>
+      </div>
+
+      <div class="panel">
+        <h2 id="eft">Agregar persona</h2>
+        <label for="en">Nombre</label><input id="en" autocomplete="off">
+        <div class="row"><div><label for="ec">Cédula</label><input id="ec" inputmode="numeric" autocomplete="off"></div><div><label for="eg">Cargo</label><input id="eg" autocomplete="off" placeholder="Tecnico A"></div></div>
+        <label for="er">Grupo</label>
+        <select id="er"><option value="tec">Técnico del centro de servicio</option><option value="per">Personal del centro de servicio</option></select>
+        <label class="chk"><input type="checkbox" id="es" checked> El sábado cuenta como día de vacaciones</label>
+        <label for="ed">Días de vacaciones al año</label><input type="number" id="ed" min="1" max="60" value="15">
+        <div class="acts"><button class="b" id="esave">Agregar persona</button><button class="b g hide" id="ecan">Cancelar</button></div>
+        <p class="note">Todos cuentan de lunes a sábado. Puede cambiarlo por persona si hace falta. Domingos y festivos nunca se descuentan.</p>
+      </div>
+    </aside>
+  </div>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DS=['dom','lun','mar','mié','jue','vie','sáb'];
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const fmt=d=>DS[d.getDay()]+' '+d.getDate()+' '+MES[d.getMonth()].slice(0,3);
+const ROL={tec:'Técnico',per:'Personal centro de servicio'};
+
+/* Festivos de Colombia: Ley 51 de 1983 (Ley Emiliani) y Ley 2578 de 2026 (Virgen de Chiquinquirá, 9 de julio) */
+const holCache={};
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
+const nextMon=d=>{const w=d.getDay();return w===1?d:add(d,(8-w)%7)};
+function holidays(y){
+  if(holCache[y])return holCache[y];
+  const H={},put=(d,n)=>H[key(d)]=n,E=easter(y);
+  put(new Date(y,0,1),'Año Nuevo');put(new Date(y,4,1),'Día del Trabajo');put(new Date(y,6,20),'Día de la Independencia');
+  put(new Date(y,7,7),'Batalla de Boyacá');put(new Date(y,11,8),'Inmaculada Concepción');put(new Date(y,11,25),'Navidad');
+  put(add(E,-3),'Jueves Santo');put(add(E,-2),'Viernes Santo');
+  put(add(E,43),'Ascensión del Señor');put(add(E,64),'Corpus Christi');put(add(E,71),'Sagrado Corazón');
+  const em=[[0,6,'Reyes Magos'],[2,19,'San José'],[5,29,'San Pedro y San Pablo'],[7,15,'Asunción de la Virgen'],[9,12,'Día de la Diversidad Étnica y Cultural'],[10,1,'Todos los Santos'],[10,11,'Independencia de Cartagena']];
+  if(y>=2027)em.push([6,9,'Virgen de Chiquinquirá']);
+  em.forEach(([m,d,n])=>put(nextMon(new Date(y,m,d)),n));
+  return holCache[y]=H;
+}
+const holName=d=>holidays(d.getFullYear())[key(d)];
+const counts=(d,p)=>{const w=d.getDay();return w!==0&&!holName(d)&&(w!==6||p.sabados)};
+
+/* Periodo: inicio + n días que se descuentan -> fin y regreso */
+function span(p,per){
+  let d=parse(per.ini),c=0,guard=0,first=null,last=null;
+  while(c<per.n&&guard++<400){if(counts(d,p)){c++;if(!first)first=d;last=d}d=add(d,1)}
+  let r=add(last||parse(per.ini),1);guard=0;while(!counts(r,p)&&guard++<30)r=add(r,1);
+  return{ini:parse(per.ini),fin:last||parse(per.ini),reg:r,n:per.n};
+}
+
+let people=[],cfg={anio:2027,limite:3},db=null,mode='local',ready=false;
+let lastOcc={},sel=null,focusId=null,editPer=null,editPerson=null;
+const today=key(new Date());
+
+/* almacenamiento */
+const LS='vac-cal-v1';
+function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');people=o.people||[];if(o.cfg)cfg=o.cfg}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({people,cfg}))}catch(e){}}
+const clean=p=>({curso:p.curso||'',valor:p.valor||'',nombre:p.nombre,cedula:p.cedula||'',cargo:p.cargo||'',rol:p.rol,sabados:!!p.sabados,dias:+p.dias||15,periodos:p.periodos||[],creado:p.creado||Date.now()});
+async function savePerson(p){
+  const i=people.findIndex(x=>x.id===p.id);if(i<0)people.push(p);else people[i]=p;render();
+  if(mode==='db'){try{await db.doc('personas/'+p.id).set(clean(p))}catch(e){status('No se pudo guardar: '+(e.message||e))}}else lsSave();
+}
+async function delPerson(id){
+  people=people.filter(x=>x.id!==id);render();
+  if(mode==='db'){try{await db.doc('personas/'+id).delete()}catch(e){status('No se pudo borrar')}}else lsSave();
+}
+async function saveCfg(){render();if(mode==='db'){try{await db.doc('config/general').set({...cfg})}catch(e){}}else lsSave()}
+const status=t=>$('st').textContent=t;
+
+/* calendario */
+function occupancy(){
+  const occ={};
+  people.forEach(p=>(p.periodos||[]).forEach(per=>{
+    const s=span(p,per);for(let d=s.ini;d<=s.fin;d=add(d,1)){const k=key(d);(occ[k]=occ[k]||[]).push(p)}
+  }));
+  return occ;
+}
+function render(){
+  const y=+cfg.anio,H=holidays(y),occ=occupancy(),lim=+cfg.limite;
+  $('yt').textContent=y;$('anio').value=y;$('lim').value=lim;
+  $('pi').min=y+'-01-01';$('pi').max=y+'-12-31';
+  const fp=people.find(p=>p.id===focusId);
+  const mine=new Set();if(fp)(fp.periodos||[]).forEach(per=>{const s=span(fp,per);for(let d=s.ini;d<=s.fin;d=add(d,1))mine.add(key(d))});
+  let html='';
+  for(let m=0;m<12;m++){
+    const f=new Date(y,m,1),lead=(f.getDay()+6)%7,dim=new Date(y,m+1,0).getDate();
+    let c='<div class="dd">'+'<span></span>'.repeat(lead);
+    for(let d=1;d<=dim;d++){
+      const dt=new Date(y,m,d),k=key(dt),n=(occ[k]||[]).length,h=H[k];
+      let cl='d';if(dt.getDay()===0)cl+=' sun';if(h)cl+=' hol';
+      if(n)cl+=n>lim?' over':' l'+Math.min(n,4);if(mine.has(k))cl+=' me';if(k===sel)cl+=' sel';if(k===today)cl+=' today';
+      const t=fmt(dt)+(h?' · festivo: '+h:'')+(n?' · fuera: '+occ[k].map(p=>p.nombre).join(', '):'');
+      c+='<button class="'+cl+'" data-k="'+k+'" aria-label="'+esc(t)+'">'+d+'</button>';
+    }
+    html+='<div class="mo"><h3>'+MES[m]+'</h3><div class="wk">'+['L','M','M','J','V','S','D'].map(x=>'<span>'+x+'</span>').join('')+'</div>'+c+'</div></div>';
+  }
+  $('months').innerHTML=html;lastOcc=occ;
+  $('legend').innerHTML='<span><i class="sw" style="background:var(--o1)"></i>1 persona</span><span><i class="sw" style="background:var(--o2)"></i>2</span><span><i class="sw" style="background:var(--o3)"></i>3</span><span><i class="sw" style="background:var(--o4)"></i>4 o más</span><span><i class="sw" style="background:var(--cl)"></i>Más de '+lim+' (alerta)</span><span style="color:var(--cl);font-weight:800;text-decoration:underline">15</span><span>= festivo</span>'+(fp?'<span><i class="sw" style="box-shadow:inset 0 0 0 2px var(--ink)"></i>'+esc(fp.nombre)+'</span>':'');
+
+  // stats
+  let used=0,tot=0,peak=0,peakK=null,over=0;
+  people.forEach(p=>{tot+=+p.dias||15;used+=usedIn(p,y)});
+  Object.entries(occ).forEach(([k,a])=>{if(!k.startsWith(y+''))return;if(a.length>peak){peak=a.length;peakK=k}if(a.length>lim)over++});
+  $('stats').innerHTML=[
+    [people.length,'personas'],[used+' / '+tot,'días programados'],[peak?peak+' el '+fmt(parse(peakK)):'0','máximo fuera a la vez'],[over,'días sobre el límite',over>0]
+  ].map(([b,s,w])=>'<div class="stat'+(w?' warn':'')+'"><b>'+esc(b)+'</b><span>'+s+'</span></div>').join('');
+
+  // personas
+  const ps=[...people].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  $('people').innerHTML=ps.length?ps.map(p=>{
+    const u=usedIn(p,y),D=+p.dias||15,pc=Math.min(100,u/D*100);
+    const pers=(p.periodos||[]).map((per,i)=>({per,i,s:span(p,per)})).filter(o=>o.s.ini.getFullYear()===y||o.s.fin.getFullYear()===y).sort((a,b)=>a.s.ini-b.s.ini);
+    return '<div class="per'+(p.id===focusId?' focus':'')+'"><div class="ph"><button data-f="'+p.id+'">'+esc(p.nombre)+'</button><small>'+esc(p.cargo||ROL[p.rol]||'')+' · '+(p.sabados?'lun–sáb':'lun–vie')+'</small></div>'+
+      '<div class="bar"><i class="'+(u>D?'full':'')+'" style="width:'+pc+'%"></i></div>'+
+      '<div style="font-size:14px">'+u+' de '+D+' días programados · <b'+(u>D?' style="color:var(--cl)"':'')+'>'+(D-u>=0?'quedan '+(D-u):'excede '+(u-D))+'</b></div>'+
+      '<div class="chips">'+pers.map(o=>'<span class="chip">'+fmt(o.s.ini)+' – '+fmt(o.s.fin)+' · '+o.s.n+' d<button data-ep="'+p.id+'|'+o.i+'" aria-label="Editar periodo" title="Editar">✎</button><button data-dp="'+p.id+'|'+o.i+'" aria-label="Borrar periodo" title="Borrar">×</button></span>').join('')+'</div>'+
+      sugLine(p,y)+
+      '<div class="mini"><button data-pe="'+p.id+'">Editar persona</button><button class="x" data-pd="'+p.id+'">Eliminar</button></div></div>';
+  }).join(''):'<p class="empty">Aún no hay personas. Agréguelas abajo con su cargo; luego programe sus periodos aquí arriba.</p>';
+
+  // selector de persona
+  const cur=$('pp').value||focusId||'';
+  $('pp').innerHTML='<option value="">Seleccione…</option>'+ps.map(p=>'<option value="'+p.id+'">'+esc(p.nombre)+'</option>').join('');
+  $('pp').value=people.some(p=>p.id===cur)?cur:'';
+  showDetail(occ);preview();
+}
+function lastYear(p,y){const a=(p.periodos||[]).filter(per=>parse(per.ini).getFullYear()===y-1).sort((a,b)=>a.ini<b.ini?-1:1);return a}
+function sugStart(p,y){const a=lastYear(p,y);if(!a.length)return null;const o=parse(a[0].ini);let d=new Date(y,o.getMonth(),o.getDate()),g=0;while(!counts(d,p)&&g++<10)d=add(d,1);return d}
+function sugLine(p,y){const a=lastYear(p,y);if(!a.length)return '';const s=span(p,a[0]),d=sugStart(p,y),has=usedIn(p,y)>0;
+  return '<div style="font-size:13px;color:var(--mut);margin-top:6px">'+(y-1)+': '+a.map(per=>{const x=span(p,per);return fmt(x.ini)+' – '+fmt(x.fin)}).join(', ')+(has?'':' · <button class="lk" data-sg="'+p.id+'">Programar desde '+fmt(d)+'</button>')+'</div>'}
+const usedIn=(p,y)=>(p.periodos||[]).reduce((s,per)=>s+(parse(per.ini).getFullYear()===y?+per.n:0),0);
+
+function showDetail(occ){
+  if(!sel){return}
+  const d=parse(sel),h=holName(d),a=(occ||occupancy())[sel]||[];
+  $('detail').innerHTML='<p><b>'+fmt(d)+' de '+d.getFullYear()+'</b>'+(h?' · <span style="color:var(--cl)">Festivo: '+esc(h)+'</span>':'')+(d.getDay()===0?' · domingo':'')+'</p>'+
+    (a.length?'<p>'+a.length+' fuera: '+a.map(p=>esc(p.nombre)).join(', ')+'</p>':'<p class="empty">Nadie está de vacaciones este día.</p>');
+}
+
+function preview(){
+  const p=people.find(x=>x.id===$('pp').value),ini=$('pi').value,n=+$('pn').value,el=$('prev');
+  el.classList.remove('bad');
+  if(!p||!ini||!(n>0)){el.textContent='Elija persona, fecha de inicio y días.';return}
+  const s=span(p,{ini,n}),y=s.ini.getFullYear();
+  let used=usedIn(p,y);if(editPer&&editPer.id===p.id){const o=p.periodos[editPer.i];if(parse(o.ini).getFullYear()===y)used-=o.n}
+  const left=(+p.dias||15)-used;
+  let t=n+' días '+(p.sabados?'(lun–sáb)':'(lun–vie)')+' sin festivos: del '+fmt(s.ini)+' al '+fmt(s.fin)+' · regresa el '+fmt(s.reg)+'.';
+  if(n>left){t+=' Supera el saldo: le quedan '+left+'.';el.classList.add('bad')}
+  else t+=' Le quedarán '+(left-n)+'.';
+  el.textContent=t;
+}
+
+/* eventos */
+for(let y=2026;y<=2030;y++)$('anio').insertAdjacentHTML('beforeend','<option>'+y+'</option>');
+for(let n=1;n<=10;n++)$('lim').insertAdjacentHTML('beforeend','<option value="'+n+'">'+n+(n===1?' persona':' personas')+'</option>');
+$('anio').onchange=e=>{cfg={...cfg,anio:+e.target.value};sel=null;saveCfg()};
+$('lim').onchange=e=>{cfg={...cfg,limite:+e.target.value};saveCfg()};
+['pp','pi','pn'].forEach(i=>$(i).addEventListener('input',()=>{if(i==='pp'){focusId=$('pp').value||null;render()}else preview()}));
+const tip=$('tip');
+function showTip(b){
+  const k=b.dataset.k,d=parse(k),h=holName(d),a=lastOcc[k]||[];
+  tip.innerHTML='<b>'+fmt(d)+'</b>'+(h?'<div>Festivo: '+esc(h)+'</div>':'')+(a.length?'<div>'+a.length+(a.length===1?' persona':' personas')+' de vacaciones:</div><ul>'+a.map(p=>'<li>'+esc(p.nombre)+(p.cargo?' · '+esc(p.cargo):'')+'</li>').join('')+'</ul>':'<div>Nadie de vacaciones</div>');
+  tip.classList.remove('hide');
+  const r=b.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+  let x=Math.min(Math.max(8,r.left+r.width/2-tw/2),innerWidth-tw-8),y=r.top-th-8;if(y<8)y=r.bottom+8;
+  tip.style.left=x+'px';tip.style.top=y+'px';
+}
+$('months').addEventListener('mouseover',e=>{const b=e.target.closest('.d');if(b)showTip(b)});
+$('months').addEventListener('focusin',e=>{const b=e.target.closest('.d');if(b)showTip(b)});
+$('months').addEventListener('mouseleave',()=>tip.classList.add('hide'));
+$('months').addEventListener('focusout',()=>tip.classList.add('hide'));
+addEventListener('scroll',()=>tip.classList.add('hide'),{passive:true});
+$('months').onclick=e=>{
+  const b=e.target.closest('.d');if(!b)return;sel=b.dataset.k;
+  if($('pp').value&&!editPer)$('pi').value=sel;
+  render();
+};
+function resetPer(){editPer=null;$('pft').textContent='Programar vacaciones';$('psave').textContent='Agregar periodo';$('pcan').classList.add('hide')}
+$('psave').onclick=()=>{
+  if(!ready)return;
+  const p=people.find(x=>x.id===$('pp').value),ini=$('pi').value,n=Math.round(+$('pn').value);
+  if(!p||!ini||!(n>0)){preview();return}
+  const per=[...(p.periodos||[])];
+  if(editPer&&editPer.id===p.id)per[editPer.i]={ini,n};
+  else{if(per.some(o=>o.ini===ini)){const el=$('prev');el.textContent='Esa persona ya tiene un periodo que empieza ese día.';el.classList.add('bad');return}per.push({ini,n})}
+  const was=!!editPer;resetPer();$('pi').value='';savePerson({...p,periodos:per});
+  $('prev').classList.remove('bad');$('prev').textContent=(was?'Cambios guardados':'Periodo agregado')+' para '+p.nombre+'.';
+};
+$('pcan').onclick=()=>{resetPer();preview()};
+$('people').onclick=e=>{
+  const t=e.target.closest('button');if(!t||!ready)return;const ds=t.dataset;
+  if(ds.f){focusId=focusId===ds.f?null:ds.f;$('pp').value=focusId||'';render()}
+  if(ds.ep){const[id,i]=ds.ep.split('|'),p=people.find(x=>x.id===id),o=p.periodos[+i];editPer={id,i:+i};$('pp').value=id;focusId=id;$('pi').value=o.ini;$('pn').value=o.n;$('pft').textContent='Editar periodo de '+p.nombre;$('psave').textContent='Guardar cambios';$('pcan').classList.remove('hide');render();$('pft').scrollIntoView({behavior:'smooth',block:'center'})}
+  if(ds.dp){const[id,i]=ds.dp.split('|'),p=people.find(x=>x.id===id);if(t.dataset.ok){resetPer();savePerson({...p,periodos:p.periodos.filter((_,j)=>j!==+i)})}else{t.dataset.ok=1;t.textContent='¿Borrar?';t.style.color='var(--cl)'}}
+  if(ds.sg){const p=people.find(x=>x.id===ds.sg),y=+cfg.anio,d=sugStart(p,y);resetPer();$('pp').value=p.id;focusId=p.id;$('pi').value=key(d);$('pn').value=Math.max(1,(+p.dias||15)-usedIn(p,y));render();$('pft').scrollIntoView({behavior:'smooth',block:'center'})}
+  if(ds.pe){const p=people.find(x=>x.id===ds.pe);editPerson=p.id;$('en').value=p.nombre;$('ec').value=p.cedula||'';$('eg').value=p.cargo||'';$('er').value=p.rol;$('es').checked=!!p.sabados;$('ed').value=p.dias;$('eft').textContent='Editar persona';$('esave').textContent='Guardar cambios';$('ecan').classList.remove('hide');$('en').focus()}
+  if(ds.pd){if(t.dataset.ok){if(focusId===ds.pd)focusId=null;delPerson(ds.pd)}else{t.dataset.ok=1;t.textContent='¿Seguro? Toque otra vez para eliminar'}}
+};
+function resetPerson(){editPerson=null;$('en').value='';$('ec').value='';$('eg').value='';$('er').value='tec';$('es').checked=true;$('ed').value=15;$('eft').textContent='Agregar persona';$('esave').textContent='Agregar persona';$('ecan').classList.add('hide')}
+$('esave').onclick=()=>{
+  if(!ready)return;const nombre=$('en').value.trim();if(!nombre){$('en').focus();return}
+  const base=editPerson?people.find(p=>p.id===editPerson):{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),periodos:[],creado:Date.now()};
+  savePerson({...base,nombre,cedula:$('ec').value.trim(),cargo:$('eg').value.trim(),rol:$('er').value,sabados:$('es').checked,dias:Math.max(1,Math.round(+$('ed').value||15))});resetPerson();
+};
+$('en').onkeydown=e=>{if(e.key==='Enter')$('esave').click()};
+$('ecan').onclick=resetPerson;
+$('cp').onclick=()=>{
+  if(!ready)return;const y=+cfg.anio,b=$('cp');
+  const todo=people.filter(p=>usedIn(p,y)===0&&lastYear(p,y).length);
+  if(!todo.length){b.textContent='Nada que programar';setTimeout(()=>b.textContent='Programar como el año anterior',2500);return}
+  if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Programar '+todo.length+' personas? Toque otra vez';setTimeout(()=>{delete b.dataset.ok;b.textContent='Programar como el año anterior'},6000);return}
+  delete b.dataset.ok;b.textContent='Programar como el año anterior';
+  todo.forEach(p=>savePerson({...p,periodos:[...(p.periodos||[]),{ini:key(sugStart(p,y)),n:+p.dias||15}]}));
+};
+$('csv').onclick=async()=>{
+  const rows=[['Cédula','Nombre','Cargo','Días derecho','Inicio','Fin','Regreso','Días']];
+  people.forEach(p=>(p.periodos||[]).forEach(per=>{const s=span(p,per);if(s.ini.getFullYear()===+cfg.anio)rows.push([p.cedula||'',p.nombre,p.cargo||ROL[p.rol],p.dias,key(s.ini),key(s.fin),key(s.reg),per.n])}));
+  const txt=rows.map(r=>r.join('\t')).join('\n');
+  try{await navigator.clipboard.writeText(txt);$('csv').textContent='Copiado: péguelo en Excel';setTimeout(()=>$('csv').textContent='Copiar tabla (Excel)',2500)}
+  catch(e){const t=$('csvt');t.value=txt;t.classList.remove('hide');t.select()}
+};
+
+/* arranque */
+render();
+(async()=>{
+  let timer=setTimeout(()=>{if(!ready){lsLoad();mode='local';ready=true;status('Guardado solo en este navegador');render()}},10000);
+  try{db=window.claude&&await claude.use('db')}catch(e){db=null}
+  if(!db){clearTimeout(timer);if(!ready){lsLoad();mode='local';ready=true;status('Guardado solo en este navegador');render()}return}
+  mode='db';
+  db.collection('personas').onSnapshot(snap=>{
+    clearTimeout(timer);mode='db';people=snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(!ready){ready=true}status('Guardado automático');render();
+  },err=>{clearTimeout(timer);status('Sin conexión al guardado: '+(err&&err.message||''));});
+  db.doc('config/general').onSnapshot(s=>{if(s.exists){const c=s.data();cfg={anio:+c.anio||2027,limite:+c.limite||3};render()}},()=>{});
+})();
+}
+</script>
+</body>
+</html>
