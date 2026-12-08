@@ -547,15 +547,23 @@ function generate(y,m){
   T.forEach(p=>{const c=ct[p.id]||{};a[p.id]={q1:'',q2:'',ar:al.includes(p.id)?'ALISTAMIENTO':(c.ar||''),z:''};
     if(p===tcs){a[p.id].q1=a[p.id].q2='T1A';a[p.id].ar='TCS'}else if(c.tf){a[p.id].q1=a[p.id].q2=c.tf}});
   // reparto equitativo por tipo: cada quincena los técnicos de cada tipo se reparten en los tres turnos y rotan
-  const ROT=['T1','T3'];
-  ['A','B','C'].forEach((cat,ci)=>{const g=T.filter(p=>catOf(p)===cat&&p!==tcs&&!(ct[p.id]||{}).tf);
-    [0,1].forEach(q=>{const Q=m*2+q,f=q?'q2':'q1';
-      const pres=g.filter(p=>{const hi=halfInfo(p,vs[p.id],y,m,q);return !(hi.w>0&&hi.v>=hi.w)});
-      const all=T.filter(p=>catOf(p)===cat).filter(p=>!g.includes(p)||pres.includes(p)),cap3=Math.ceil(all.length/2),n={T1:0,T3:0,T1A:0};
-      all.filter(p=>!g.includes(p)).forEach(p=>{const v=a[p.id][f];if(n[v]!=null)n[v]++});
-      g.forEach((p,j)=>{const r=pres.indexOf(p);let k=((r<0?j:r)+Q+ci)%2;
-        if(r>=0){for(let t=0;t<2&&n[ROT[k]]>=cap3;t++)k=(k+1)%2;n[ROT[k]]++}
-        a[p.id][f]=ROT[k]})})});
+  const prevM=pmonths[(m?y:y-1)+'-'+pad(m?m:12)];
+  // por tipo: ~1/3 en turno C (1A) todo el mes, rotando mes a mes (el TCS cuenta como uno); los demás alternan A y B cada quincena, por partes iguales
+  const cCount={};T.forEach(p=>cCount[p.id]=0);
+  for(let mm=0;mm<m;mm++){const X=pmonths[y+'-'+pad(mm+1)];if(X&&X.a)Object.entries(X.a).forEach(([id,r])=>{if(cCount[id]!=null&&r.q1==='T1A'&&r.q2==='T1A')cCount[id]++})}
+  const lastC=id=>{for(let mm=m-1;mm>=0;mm--){const X=pmonths[y+'-'+pad(mm+1)];if(X&&X.a&&X.a[id]&&X.a[id].q1==='T1A'&&X.a[id].q2==='T1A')return mm}return -99};
+  ['A','B','C'].forEach((cat,ci)=>{const all=T.filter(p=>catOf(p)===cat),g=all.filter(p=>p!==tcs&&!(ct[p.id]||{}).tf);
+    const presAll=all.filter(p=>!away(p)),preC=all.filter(p=>!g.includes(p)&&a[p.id].q1==='T1A').length;
+    const nC=Math.max(0,Math.round(presAll.length/3)-preC);
+    const cand=g.filter(p=>!away(p)).map((p,j)=>({p,j})).sort((x,z)=>cCount[x.p.id]-cCount[z.p.id]||lastC(x.p.id)-lastC(z.p.id)||((x.j-m+99*g.length)%g.length)-((z.j-m+99*g.length)%g.length));
+    const Cset=new Set(cand.slice(0,nC).map(o=>o.p));
+    Cset.forEach(p=>{a[p.id].q1=a[p.id].q2='T1A'});
+    const rest=g.filter(p=>!Cset.has(p)),preT={T1:0,T3:0};all.filter(p=>!g.includes(p)).forEach(p=>{if(preT[a[p.id].q1]!=null)preT[a[p.id].q1]++});
+    const tot=rest.length+preT.T1+preT.T3,cap=Math.ceil(tot/2),n={...preT};
+    const prevQ2=p=>prevM&&prevM.a&&prevM.a[p.id]?prevM.a[p.id].q2:'';
+    const ord=[...rest].sort((x,z)=>(['T1','T3'].includes(prevQ2(z))?1:0)-(['T1','T3'].includes(prevQ2(x))?1:0));
+    ord.forEach((p,j)=>{const pv=prevQ2(p);let t=pv==='T1'?'T3':pv==='T3'?'T1':((j+m+ci)%2?'T3':'T1');if(n[t]>=cap)t=t==='T1'?'T3':'T1';n[t]++;a[p.id].q1=t;a[p.id].q2=t==='T1'?'T3':'T1'});
+  });
   const fixed=new Set();(pcfg.zonas||[]).forEach(z=>(z.f||[]).forEach(id=>{if(a[id]){a[id].z=z.n;fixed.add(id)}}));
   const slots=[];(pcfg.zonas||[]).forEach(z=>{const n=Math.max(0,(+z.c||0)-(z.f||[]).filter(id=>a[id]).length);for(let k=0;k<n;k++)slots.push(z.n)});
   const rot=T.filter(p=>!fixed.has(p.id)),L=Math.max(slots.length,rot.length,1);
@@ -575,7 +583,7 @@ function generate(y,m){
   const cands=order.filter(o=>!used.has(o.p.id)&&ok(o.p,0,'T3')&&!fix(o.p)&&halfInfo(o.p,vs[o.p.id],y,m,1).v===0).sort((x,z)=>cnt[x.p.id]-cnt[z.p.id]||x.i-z.i);
   let Y=null;
   for(const o of cands){const p=o.p,r=a[p.id];if(r.q2==='T1'){Y=p;break}
-    const z=T.find(q=>q!==p&&catOf(q)===catOf(p)&&!used.has(q.id)&&a[q.id].q2==='T1'&&a[q.id].ar!=='TCS'&&!fix(q));
+    const z=T.find(q=>q!==p&&catOf(q)===catOf(p)&&!used.has(q.id)&&a[q.id].q2==='T1'&&a[q.id].ar!=='TCS'&&!fix(q)&&a[q.id].q1!==r.q2);
     if(z){const t=r.q2;r.q2='T1';a[z.id].q2=t;Y=p;break}}
   if(Y){take('c1',Y);P.a2=Y.id}else{const C1=best(0,'T3');take('c1',C1);used.delete(C1&&C1.id);const A2=best(1,'T1',C1);take('a2',A2)}
   return{a,p:P,gen:Date.now()};
@@ -625,7 +633,7 @@ function renderCfg(){
   const aOpt=(v)=>AREAS.filter(a=>a!=='TCS').map(a=>'<option value="'+a+'"'+(a===(v||'')?' selected':'')+'>'+(a?esc(cap(a.toLowerCase())):'Sin área fija')+'</option>').join('');
   $('pcfg').innerHTML='<div class="cfgg"><div><h3>Turnos</h3>'+TK.map(c=>'<div class="zr" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)"><input data-tn="'+c+'" value="'+esc(tn(c))+'" aria-label="Nombre"><input data-th="'+c+'" value="'+esc(th(c))+'" aria-label="Horario"></div>').join('')+
     '<h3 style="margin-top:16px">Alistamiento (2 técnicos C)</h3><div class="row">'+[0,1].map(i=>'<div><label for="al'+i+'">Técnico '+(i+1)+'</label><select id="al'+i+'" data-al="'+i+'"><option value="">Sin asignar</option>'+T.filter(p=>catOf(p)==='C').map(p=>'<option value="'+p.id+'"'+((pcfg.alist||[])[i]===p.id?' selected':'')+'>'+esc(p.nombre)+'</option>').join('')+'</select></div>').join('')+'</div>'+
-    '<p class="note">Cada mes un técnico B va a TCS (rápidos) en '+esc(tn('T1A'))+' todo el mes. El '+esc(tn('T1A'))+' no rota: solo lo tienen el TCS y quien tenga turno fijo. Los demás técnicos de cada tipo (A, B y C) se reparten por partes iguales entre '+esc(tn('T1'))+' y '+esc(tn('T3'))+' y cambian cada quincena.</p>'+
+    '<p class="note">Cada mes un técnico B va a TCS (rápidos) en '+esc(tn('T1A'))+' todo el mes. De cada tipo (A, B y C), un tercio queda en '+esc(tn('T1A'))+' todo el mes y ese turno rota mes a mes; los demás alternan '+esc(tn('T1'))+' y '+esc(tn('T3'))+' cada quincena, por partes iguales.</p>'+
     '<h3 style="margin-top:16px">Técnicos con turno o área fija</h3>'+T.map(p=>'<div class="tr"><span>'+esc(p.nombre)+' · '+catOf(p)+'</span><select data-tf="'+p.id+'" aria-label="Turno fijo">'+tOpt((ct[p.id]||{}).tf)+'</select><select data-ta="'+p.id+'" aria-label="Área fija">'+aOpt((ct[p.id]||{}).ar)+'</select></div>').join('')+
     '</div><div><h3>Zonas TPM (cupos por mes)</h3>'+(pcfg.zonas||[]).map((z,i)=>'<div class="zr"><input data-zn="'+i+'" value="'+esc(z.n)+'" aria-label="Zona"><input data-zc="'+i+'" type="number" min="0" max="9" value="'+(+z.c||0)+'" aria-label="Cupos"><button class="xb" data-zx="'+i+'" title="Quitar zona" aria-label="Quitar zona">×</button>'+
       '<div class="zfix">Fija todo el año: '+(z.f||[]).map(id=>{const p=people.find(x=>x.id===id);return p?'<span class="chip">'+esc(p.nombre)+'<button data-zfx="'+i+'|'+id+'" aria-label="Quitar">×</button></span>':''}).join(' ')+
