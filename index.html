@@ -124,6 +124,13 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
 .xb{background:none;border:0;color:var(--cl);font-size:20px;cursor:pointer;min-height:38px}
 .tr{display:grid;grid-template-columns:minmax(0,1fr) 120px 120px;gap:6px;align-items:center;margin-bottom:6px;font-size:13px}
 .tr select{min-height:36px;padding:4px 6px;font-size:13px}
+.tadd{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 90px auto;gap:10px}
+@media(max-width:700px){.tadd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;margin-top:12px}
+.trow{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.trow .n{flex:1;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow select{width:64px;min-height:36px;padding:4px;font-size:14px}
+.trow button{background:none;border:0;color:var(--cl);font:600 13px inherit;font-family:inherit;cursor:pointer;min-height:36px;padding:0 6px;white-space:nowrap}
 .hide{display:none}
 .lk{background:none;border:0;padding:4px 0;color:var(--teal);font:600 13px inherit;font-family:inherit;cursor:pointer;text-decoration:underline}
 .tip{position:fixed;z-index:9;pointer-events:none;max-width:280px;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 12px;font-size:14px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.25)}
@@ -160,6 +167,17 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
       <p class="note" id="pnote"></p>
     </div>
     <div class="psum" id="psum"></div>
+    <div class="panel" style="margin-top:16px">
+      <h2>Técnicos <span id="tcount" style="color:var(--mut);font-weight:600"></span></h2>
+      <div class="tadd">
+        <div><label for="tn">Nombre</label><input id="tn" autocomplete="off"></div>
+        <div><label for="tc">Cédula</label><input id="tc" inputmode="numeric" autocomplete="off"></div>
+        <div><label for="tt">Tipo</label><select id="tt"><option>A</option><option>B</option><option selected>C</option></select></div>
+        <div style="align-self:end"><button class="b" id="tadd">Agregar técnico</button></div>
+      </div>
+      <p class="note" id="tmsg">El técnico nuevo también aparece en Vacaciones con sus 15 días.</p>
+      <div id="tlist" class="tlist"></div>
+    </div>
   </div>
 
   <div class="grid">
@@ -548,7 +566,7 @@ function renderProg(){
   const y=+cfg.anio,m=pm(),k=y+'-'+pad(m+1),T=techs(),M=pmonths[k],last=new Date(y,m+1,0).getDate(),mes=cap(MES[m]);
   $('pleg').innerHTML=TK.map(c=>'<span><b>'+esc(tn(c))+'</b> '+esc(th(c))+'</span>').join('')+'<span>Los turnos cambian cada quincena: del 1 al 15 y del 16 al '+last+'.</span>';
   let h='';
-  if(!T.length)h='<tr><td class="empty">No hay técnicos. En la pestaña Vacaciones ponga en el cargo "Tecnico A", "Tecnico B" o "Tecnico C".</td></tr>';
+  if(!T.length)h='<tr><td class="empty">No hay técnicos. Agréguelos abajo en Técnicos.</td></tr>';
   else if(!M)h='<tr><td class="empty">'+mes+' de '+y+' aún no tiene programación. Toque <b>Generar este mes</b> o <b>Generar todo el año</b>.</td></tr>';
   else{
     const zn=(pcfg.zonas||[]).map(z=>z.n);
@@ -562,6 +580,8 @@ function renderProg(){
         '<td>'+sel(p.id,'ar',r.ar,AREAS.map(a=>[a,a?cap(a.toLowerCase()):'—']))+'</td><td>'+sel(p.id,'z',r.z,[['','—'],...zn.map(z=>[z,z])],'zsel')+'</td></tr>'}).join('')+'</tbody>';
   }
   $('ptab').innerHTML=h;
+  $('tcount').textContent='('+T.length+')';
+  $('tlist').innerHTML=T.map(p=>'<div class="trow"><span class="cat '+catOf(p)+'" style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;background:'+(catOf(p)==='A'?'var(--teal)':catOf(p)==='B'?'#3d72d6':'#7d8aa5')+'">'+catOf(p)+'</span><span class="n" title="'+esc(p.nombre)+'">'+esc(p.nombre)+'</span><select data-tcat="'+p.id+'" aria-label="Tipo">'+['A','B','C'].map(c=>'<option'+(c===catOf(p)?' selected':'')+'>'+c+'</option>').join('')+'</select><button data-tdel="'+p.id+'">Eliminar</button></div>').join('')||'<p class="empty">Todavía no hay técnicos.</p>';
   $('pnote').textContent=M?'Puede cambiar cualquier celda: se guarda sola. "Generar este mes" vuelve a calcular el mes desde cero.':'';
   // resumen
   if(M&&T.length){
@@ -593,6 +613,17 @@ for(let i=0;i<12;i++)$('pm').insertAdjacentHTML('beforeend','<option value="'+i+
 $('pm').onchange=renderProg;
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelector('.grid').classList.toggle('hide',tab!=='vac');$('tab-prog').classList.toggle('hide',tab!=='prog');renderProg()};
+$('tadd').onclick=()=>{if(!ready)return;const nombre=$('tn').value.trim();if(!nombre){$('tn').focus();return}
+  if(people.some(p=>p.nombre.trim().toLowerCase()===nombre.toLowerCase())){$('tmsg').textContent='Ya existe una persona con ese nombre.';return}
+  savePerson({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nombre,cedula:$('tc').value.trim(),cargo:'Tecnico '+$('tt').value,curso:'',valor:'',rol:'tec',sabados:true,dias:15,periodos:[],creado:Date.now()});
+  $('tmsg').textContent=nombre+' agregado. En los meses ya generados ajuste sus turnos a mano o vuelva a generar.';$('tn').value='';$('tc').value=''};
+$('tn').onkeydown=e=>{if(e.key==='Enter')$('tadd').click()};
+$('tlist').onchange=e=>{const s=e.target.closest('[data-tcat]');if(!s||!ready)return;const p=people.find(x=>x.id===s.dataset.tcat);if(p)savePerson({...p,cargo:'Tecnico '+s.value})};
+$('tlist').onclick=e=>{const b=e.target.closest('[data-tdel]');if(!b||!ready)return;const id=b.dataset.tdel,p=people.find(x=>x.id===id);if(!p)return;
+  if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Seguro? Toque otra vez';return}
+  let ch=false;if((pcfg.alist||[]).includes(id)){pcfg.alist=pcfg.alist.map(x=>x===id?'':x);ch=true}
+  (pcfg.zonas||[]).forEach(z=>{if((z.f||[]).includes(id)){z.f=z.f.filter(x=>x!==id);ch=true}});if(pcfg.tec&&pcfg.tec[id]){delete pcfg.tec[id];ch=true}
+  if(focusId===id)focusId=null;delPerson(id);if(ch)savePcfg();$('tmsg').textContent=p.nombre+' eliminado del programador y de las vacaciones.'};
 $('ptab').onchange=e=>{const s=e.target.closest('select');if(!s||!ready)return;const k=cfg.anio+'-'+pad(pm()+1),M=pmonths[k];if(!M)return;
   M.a[s.dataset.id]={q1:'',q2:'',ar:'',z:'',...(M.a[s.dataset.id]||{}),[s.dataset.f]:s.value};saveMonth(k);renderProg()};
 const confirm2=(b,txt,fn)=>{if(b.dataset.ok){delete b.dataset.ok;b.textContent=b.dataset.t;fn()}else{b.dataset.t=b.textContent;b.dataset.ok=1;b.textContent=txt;setTimeout(()=>{if(b.dataset.ok){delete b.dataset.ok;b.textContent=b.dataset.t}},6000)}};
