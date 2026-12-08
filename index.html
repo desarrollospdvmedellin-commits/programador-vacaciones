@@ -131,6 +131,8 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
 .trow .n{flex:1;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trow select{width:64px;min-height:36px;padding:4px;font-size:14px}
 .trow button{background:none;border:0;color:var(--cl);font:600 13px inherit;font-family:inherit;cursor:pointer;min-height:36px;padding:0 6px;white-space:nowrap}
+.dr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;margin-bottom:10px}.dr b{grid-column:1/-1;font-size:14px}.dr label{margin:0;font-size:13px}.dr select{min-height:38px;font-size:14px;padding:4px 8px}
+.dbadge{display:inline-block;border-radius:10px;padding:1px 7px;font-size:12px;font-weight:700;margin:3px 3px 0 0;background:light-dark(#0f1624,#e8eef8);color:light-dark(#fff,#0f1624);white-space:nowrap}
 .hide{display:none}
 .lk{background:none;border:0;padding:4px 0;color:var(--teal);font:600 13px inherit;font-family:inherit;cursor:pointer;text-decoration:underline}
 .tip{position:fixed;z-index:9;pointer-events:none;max-width:280px;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 12px;font-size:14px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.25)}
@@ -558,7 +560,18 @@ function generate(y,m){
   const slots=[];(pcfg.zonas||[]).forEach(z=>{const n=Math.max(0,(+z.c||0)-(z.f||[]).filter(id=>a[id]).length);for(let k=0;k<n;k++)slots.push(z.n)});
   const rot=T.filter(p=>!fixed.has(p.id)),L=Math.max(slots.length,rot.length,1);
   rot.forEach((p,j)=>{const pos=(j+2*m)%L;a[p.id].z=pos<slots.length?slots[pos]:''});
-  return{a,gen:Date.now()};
+  // apertura y cierre de puertas: abre alguien en Turno 1 y cierra alguien en Turno 3, cada quincena; rota en el año (menos veces primero)
+  const cnt={};T.forEach(p=>cnt[p.id]=0);
+  for(let mm=0;mm<m;mm++){const P=(pmonths[y+'-'+pad(mm+1)]||{}).p||{};['a1','c1','a2','c2'].forEach(r=>{if(cnt[P[r]]!=null)cnt[P[r]]++})}
+  const order=T.map((p,i)=>({p,i:(i-2*m+T.length*24)%Math.max(1,T.length)}));
+  const ok=(p,q,t)=>{const r=a[p.id];if(r.ar==='TCS')return false;if((q?r.q2:r.q1)!==t)return false;const hi=halfInfo(p,vs[p.id],y,m,q);return hi.v===0};
+  const used=new Set(),P={};
+  const best=(q,t,prefer)=>{if(prefer&&!used.has(prefer.id)&&ok(prefer,q,t))return prefer;
+    const c=order.filter(o=>!used.has(o.p.id)&&ok(o.p,q,t)).sort((x,z)=>cnt[x.p.id]-cnt[z.p.id]||x.i-z.i)[0];return c?c.p:null};
+  const take=(r,p)=>{if(p){P[r]=p.id;used.add(p.id);cnt[p.id]++}else P[r]=''};
+  const A1=best(0,'T1');take('a1',A1);used.delete(A1&&A1.id);const C2=best(1,'T3',A1);take('c2',C2);
+  const C1=best(0,'T3');take('c1',C1);used.delete(C1&&C1.id);const A2=best(1,'T1',C1);take('a2',A2);
+  return{a,p:P,gen:Date.now()};
 }
 const pm=()=>+$('pm').value||0;
 function renderProg(){
@@ -575,7 +588,8 @@ function renderProg(){
     h='<thead><tr><th>Técnico</th><th>Tipo</th><th>1 al 15 de '+MES[m]+'</th><th>16 al '+last+' de '+MES[m]+'</th><th>Área</th><th>Zona TPM</th></tr></thead><tbody>'+
     T.map(p=>{const r=M.a[p.id]||{q1:'',q2:'',ar:'',z:''},vs=vacSet(p);
       const cell=q=>{const hi=halfInfo(p,vs,y,m,q),v=q?r.q2:r.q1,full=hi.w>0&&hi.v>=hi.w;
-        return '<td>'+sel(p.id,q?'q2':'q1',v,[['','—'],...tOpts],full?'VAC':v)+(full?'<br><span class="vacb">Vacaciones</span>':hi.v?'<br><span class="vacb">'+hi.v+' d de vacaciones</span>':'')+'</td>'};
+        const P=M.p||{},db=(P[q?'a2':'a1']===p.id?'<br><span class="dbadge">Abre puertas</span>':'')+(P[q?'c2':'c1']===p.id?'<br><span class="dbadge">Cierra puertas</span>':'');
+        return '<td>'+sel(p.id,q?'q2':'q1',v,[['','—'],...tOpts],full?'VAC':v)+db+(full?'<br><span class="vacb">Vacaciones</span>':hi.v?'<br><span class="vacb">'+hi.v+' d de vacaciones</span>':'')+'</td>'};
       return '<tr><td class="nm">'+esc(p.nombre)+'</td><td><span class="cat '+catOf(p)+'">'+catOf(p)+'</span></td>'+cell(0)+cell(1)+
         '<td>'+sel(p.id,'ar',r.ar,AREAS.map(a=>[a,a?cap(a.toLowerCase()):'—']))+'</td><td>'+sel(p.id,'z',r.z,[['','—'],...zn.map(z=>[z,z])],'zsel')+'</td></tr>'}).join('')+'</tbody>';
   }
@@ -591,10 +605,13 @@ function renderProg(){
     const faltan=(pcfg.zonas||[]).filter(z=>(zc[z.n]||0)<(+z.c||0)).map(z=>esc(z.n)+' ('+(zc[z.n]||0)+' de '+z.c+')');
     const tcs=T.filter(p=>(M.a[p.id]||{}).ar==='TCS').map(p=>esc(p.nombre));
     $('psum').innerHTML=box('1 al 15 de '+MES[m],0)+box('16 al '+last+' de '+MES[m],1)+
-      '<div class="detail"><h3>TCS y zonas TPM</h3><p>TCS (rápidos): <b>'+(tcs.join(', ')||'sin asignar')+'</b></p>'+(faltan.length?'<p class="note" style="color:var(--cl)">Zonas con cupos sin llenar: '+faltan.join('; ')+'</p>':'<p class="note">Todas las zonas TPM tienen sus técnicos.</p>')+'</div>';
+      doorBox(M,T,m,last)+'<div class="detail"><h3>TCS y zonas TPM</h3><p>TCS (rápidos): <b>'+(tcs.join(', ')||'sin asignar')+'</b></p>'+(faltan.length?'<p class="note" style="color:var(--cl)">Zonas con cupos sin llenar: '+faltan.join('; ')+'</p>':'<p class="note">Todas las zonas TPM tienen sus técnicos.</p>')+'</div>';
   }else $('psum').innerHTML='';
   if(!$('pcfg').classList.contains('hide'))renderCfg();
 }
+function doorBox(M,T,m,last){const P=M.p||{},sl=(r,t,q)=>'<select data-door="'+r+'" aria-label="'+r+'"><option value="">Sin asignar</option>'+T.filter(p=>{const x=M.a[p.id]||{};return (q?x.q2:x.q1)===t||p.id===P[r]}).map(p=>'<option value="'+p.id+'"'+(p.id===P[r]?' selected':'')+'>'+esc(p.nombre)+'</option>').join('')+'</select>';
+  return '<div class="detail"><h3>Apertura y cierre de puertas</h3><div class="dr"><b>1 al 15</b><label>Abre ('+esc(tn('T1'))+')</label>'+sl('a1','T1',0)+'<label>Cierra ('+esc(tn('T3'))+')</label>'+sl('c1','T3',0)+'</div><div class="dr"><b>16 al '+last+'</b><label>Abre ('+esc(tn('T1'))+')</label>'+sl('a2','T1',1)+'<label>Cierra ('+esc(tn('T3'))+')</label>'+sl('c2','T3',1)+'</div></div>'}
+$('psum').addEventListener('change',e=>{const s=e.target.closest('[data-door]');if(!s||!ready)return;const k=cfg.anio+'-'+pad(pm()+1),M=pmonths[k];if(!M)return;M.p={...(M.p||{}),[s.dataset.door]:s.value};saveMonth(k);renderProg()});
 function renderCfg(){
   const T=techs(),ct=pcfg.tec||{};
   const tOpt=(v)=>[['','Rota'],...TK.map(c=>[c,tn(c)])].map(([a,b])=>'<option value="'+a+'"'+(a===(v||'')?' selected':'')+'>'+esc(b)+'</option>').join('');
@@ -650,12 +667,12 @@ $('pxls').onclick=async()=>{
   if(typeof XLSX==='undefined'){done('Cargando… intente de nuevo');return}
   const y=+cfg.anio,T=techs(),wb=XLSX.utils.book_new();let n=0;
   for(let m=0;m<12;m++){const k=y+'-'+pad(m+1),M=pmonths[k];if(!M)continue;n++;const last=new Date(y,m+1,0).getDate();
-    const rows=[['Nombre','Categoría','1-15 '+MES[m].toUpperCase(),'16-'+last+' '+MES[m].toUpperCase(),'Área','Zona TPM','Vacaciones']];
+    const rows=[['Nombre','Categoría','1-15 '+MES[m].toUpperCase(),'16-'+last+' '+MES[m].toUpperCase(),'Área','Zona TPM','Vacaciones','Puertas 1-15','Puertas 16-'+last]];const P=M.p||{};
     T.forEach(p=>{const r=M.a[p.id]||{},vs=vacSet(p),h1=halfInfo(p,vs,y,m,0),h2=halfInfo(p,vs,y,m,1);
       const lab=(c,hi)=>hi.w>0&&hi.v>=hi.w?'VACACIONES':c?tn(c)+' ('+th(c)+')':'';
-      rows.push([p.nombre,catOf(p),lab(r.q1,h1),lab(r.q2,h2),r.ar||'',r.z||'',h1.v+h2.v?(h1.v+h2.v)+' días':''])});
+      rows.push([p.nombre,catOf(p),lab(r.q1,h1),lab(r.q2,h2),r.ar||'',r.z||'',h1.v+h2.v?(h1.v+h2.v)+' días':'',P.a1===p.id?'ABRE':P.c1===p.id?'CIERRA':'',P.a2===p.id?'ABRE':P.c2===p.id?'CIERRA':''])});
     rows.push([]);TK.forEach(c=>rows.push([tn(c),th(c)]));
-    const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:34},{wch:10},{wch:26},{wch:26},{wch:22},{wch:44},{wch:12}];
+    const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:34},{wch:10},{wch:26},{wch:26},{wch:22},{wch:44},{wch:12},{wch:13},{wch:13}];
     XLSX.utils.book_append_sheet(wb,ws,MES[m].toUpperCase())}
   if(!n){done('Primero genere la programación');return}
   const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'}),name='programacion-tecnicos-'+y+'.xlsx';
