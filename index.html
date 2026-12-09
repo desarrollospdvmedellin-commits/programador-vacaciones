@@ -134,17 +134,19 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
 .dr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;margin-bottom:10px}.dr b{grid-column:1/-1;font-size:14px}.dr label{margin:0;font-size:13px}.dr select{min-height:38px;font-size:14px;padding:4px 8px}
 .dbadge{display:inline-block;border-radius:10px;padding:1px 7px;font-size:12px;font-weight:700;margin:3px 3px 0 0;background:light-dark(#0f1624,#e8eef8);color:light-dark(#fff,#0f1624);white-space:nowrap}
 .hide{display:none}
+#login{position:fixed;inset:0;z-index:999;background:rgba(10,18,38,.85);display:flex;align-items:center;justify-content:center;padding:16px}#login.hide{display:none}#login form{background:var(--card);color:var(--ink);border-radius:16px;padding:24px;width:min(360px,100%);display:grid;gap:10px;box-shadow:var(--sh)}#login h2{margin:0;font-size:20px}#login input{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--bg);color:var(--ink)}#login button{padding:10px;border:0;border-radius:8px;background:#1446a0;color:#fff;font:inherit;font-weight:600;cursor:pointer}#lge{color:var(--cl);min-height:1.2em;margin:0;font-size:14px}
 .lk{background:none;border:0;padding:4px 0;color:var(--teal);font:600 13px inherit;font-family:inherit;cursor:pointer;text-decoration:underline}
 .tip{position:fixed;z-index:9;pointer-events:none;max-width:280px;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 12px;font-size:14px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .tip b{display:block}.tip ul{margin:4px 0 0;padding-left:16px}
 </style>
 </head>
 <body>
+<div id="login" class="hide"><form id="lgf"><h2>Programador de vacaciones</h2><p style="margin:0;color:var(--mut)">Ingrese el correo y la clave del centro de servicio. Se pide una sola vez en cada computador.</p><label for="lgu">Correo</label><input id="lgu" type="email" autocomplete="username" required><label for="lgp">Clave</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><p id="lge" role="alert"></p></form></div>
 <div class="band"><div class="wrap">
   <div class="top hero">
     <div>
       <h1>Vacaciones y horarios <span id="yt">2027</span></h1>
-      <p class="sub">Técnicos y personal del centro de servicio · calendario de Colombia con festivos · <span id="st">Conectando…</span></p>
+      <p class="sub">Técnicos y personal del centro de servicio · calendario de Colombia con festivos · <span id="st">Conectando…</span> <button type="button" id="lgo" class="hide" style="background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:8px;padding:2px 10px;cursor:pointer;font:inherit">Cerrar sesión</button></p>
     </div>
     <div class="stats" id="stats"></div>
   </div>
@@ -291,6 +293,7 @@ const today=key(new Date());
 /* almacenamiento */
 const LS='vac-cal-v1';
 const SEED={"cfg":{"anio":2027,"limite":3},"people":[{"id":"s00","nombre":"Jacobo Cespedes Restrepo","cedula":"1000087500","cargo":"Tecnico C","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-08-20","n":15},{"ini":"2027-02-16","n":15}],"creado":1796738600000},{"id":"s01","nombre":"Juan David Durango Garcia","cedula":"1000098463","cargo":"Tecnico B","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-10-19","n":15}],"creado":1796738600001},{"id":"s02","nombre":"Jorge Luis Puche Alzate","cedula":"1000398297","cargo":"Tecnico B","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-12-22","n":15}],"creado":1796738600002},{"id":"s03","nombre":"Diego Alejandro Olaya","cedula":"1000898857","cargo":"Tecnico C","rol":"tec","sabados":true,"dias":15,"periodos":[],"creado":1796738600003},{"id":"s04","nombre":"Carlos Alberto Uribe Arteaga","cedula":"1001403978","cargo":"Recepcionista","rol":"per","sabados":true,"dias":15,"periodos":[{"ini":"2026-02-23","n":15},{"ini":"2027-01-20","n":6}],"creado":1796738600004},{"id":"s05","nombre":"Nestor David Algarin Cataño","cedula":"1007249941","cargo":"Tecnico B","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-10-02","n":15}],"creado":1796738600005},{"id":"s06","nombre":"Miguel Angel Gomez Agudelo","cedula":"1015071567","cargo":"Tecnico C","rol":"tec","sabados":true,"dias":15,"periodos":[],"creado":1796738600006},{"id":"s07","nombre":"Maria Bañol","cedula":"1017193682","cargo":"Recepcionista","rol":"per","sabados":true,"dias":15,"periodos":[{"ini":"2026-07-01","n":15}],"creado":1796738600007},{"id":"s08","nombre":"Luiyer Erney Tamayo Gomez","cedula":"1017211488","cargo":"Supervisor","rol":"per","sabados":true,"dias":15,"periodos":[],"creado":1796738600008},{"id":"s09","nombre":"Juan Felipe Cano Grajales","cedula":"1017924201","cargo":"Tecnico C","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2027-01-29","n":15}],"creado":1796738600009},{"id":"s10","nombre":"Juan Pablo Ramirez Rico","cedula":"1028120757","cargo":"Tecnico C","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-02-10","n":15},{"ini":"2027-01-29","n":15}],"creado":1796738600010},{"id":"s11","nombre":"Sebastian Arroyave Agudelo","cedula":"1035441000","cargo":"Tecnico C","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-01-30","n":15}],"creado":1796738600011},{"id":"s12","nombre":"Samuel Isaza Cadavid","cedula":"1035850278","cargo":"Tecnico B","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-08-28","n":15}],"creado":1796738600012},{"id":"s13","nombre":"Wilson Armando Palacio Giraldo","cedula":"1035877214","cargo":"Tecnico A","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-07-06","n":15}],"creado":1796738600013},{"id":"s14","nombre":"Walter Alberto Perez Correa","cedula":"1036615367","cargo":"Tecnico A","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-12-09","n":4}],"creado":1796738600014},{"id":"s15","nombre":"Juan Carlos Ospina Hernandez","cedula":"1036669999","cargo":"Tecnico B","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-12-02","n":15}],"creado":1796738600015},{"id":"s16","nombre":"Samuel Lopez Lopez","cedula":"1193231750","cargo":"Tecnico C","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-08-20","n":15}],"creado":1796738600016},{"id":"s17","nombre":"Jarol Cordoba","cedula":"15817058","cargo":"Recepcionista","rol":"per","sabados":true,"dias":15,"periodos":[{"ini":"2026-10-19","n":15}],"creado":1796738600017},{"id":"s18","nombre":"Edwin Mauricio Marin Londoño","cedula":"70731413","cargo":"Tecnico B","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-07-24","n":15}],"creado":1796738600018},{"id":"s19","nombre":"Juan Marcelo Davila Montoya","cedula":"71421031","cargo":"Tecnico A","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-11-02","n":15}],"creado":1796738600019},{"id":"s20","nombre":"Carlos Julio Chavarriaga Osorno","cedula":"","cargo":"","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-04-20","n":15}],"creado":1796738600020},{"id":"s21","nombre":"Daniel Alejandro Mejia Arango","cedula":"","cargo":"","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-12-26","n":15}],"creado":1796738600021},{"id":"s22","nombre":"Daniela Monsalve","cedula":"","cargo":"Patinadora","rol":"per","sabados":true,"dias":15,"periodos":[{"ini":"2026-05-09","n":15}],"creado":1796738600022},{"id":"s23","nombre":"Laura Cristina Mesias","cedula":"","cargo":"Secretaria","rol":"per","sabados":true,"dias":15,"periodos":[{"ini":"2026-08-04","n":15}],"creado":1796738600023},{"id":"s24","nombre":"Luis Steven Cano Gomez","cedula":"","cargo":"","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-07-23","n":15}],"creado":1796738600024},{"id":"s25","nombre":"Santiago Osorio Muriel","cedula":"","cargo":"","rol":"tec","sabados":true,"dias":15,"periodos":[{"ini":"2026-03-27","n":15}],"creado":1796738600025}]};
+const FB=null;
 function lsLoad(){let o=null;try{o=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}if(!o&&SEED){o=SEED;people=o.people.map(p=>({...p,periodos:[...p.periodos]}));lsSave()}else if(o){people=o.people||[]}if(o&&o.cfg)cfg=o.cfg}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify({people,cfg}))}catch(e){}}
 const clean=p=>({curso:p.curso||'',valor:p.valor||'',nombre:p.nombre,cedula:p.cedula||'',cargo:p.cargo||'',rol:p.rol,sabados:!!p.sabados,dias:+p.dias||15,periodos:p.periodos||[],creado:p.creado||Date.now()});
@@ -799,17 +802,41 @@ $('pxlsq').onclick=()=>exportQuarter(+$('pq').value,$('pxlsq'),'Archivo trimestr
 {const t=new Date();$('pq').value=t.getFullYear()===+cfg.anio?Math.floor(t.getMonth()/3):0}
 /* arranque */
 render();
-(async()=>{
-  let timer=setTimeout(()=>{if(!ready){lsLoad();plsLoad();mode='local';ready=true;status('Guardado solo en este navegador');render()}},10000);
-  try{db=window.claude&&await claude.use('db')}catch(e){db=null}
-  if(!db){clearTimeout(timer);if(!ready){lsLoad();plsLoad();mode='local';ready=true;status('Guardado solo en este navegador');render()}return}
+const listen=()=>{
   mode='db';
   db.collection('personas').onSnapshot(snap=>{
-    clearTimeout(timer);mode='db';people=snap.docs.map(d=>({id:d.id,...d.data()}));
-    if(!ready){ready=true}status('Guardado automático');render();
-  },err=>{clearTimeout(timer);status('Sin conexión al guardado: '+(err&&err.message||''));});
+    mode='db';people=snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(!ready){ready=true}status(FB?'Guardado en la nube (compartido)':'Guardado automático');render();
+  },err=>{status('Sin conexión al guardado: '+(err&&err.message||''));});
   db.collection('prog').onSnapshot(snap=>{snap.docs.forEach(d=>{const o=JSON.parse(JSON.stringify(d.data()));if(d.id==='config')mergeCfg(o);else if(/^m\d{4}-\d{2}$/.test(d.id)&&o&&o.a)pmonths[d.id.slice(1)]=o});renderProg()},()=>{});
   db.doc('config/general').onSnapshot(s=>{if(s.exists){const c=s.data();cfg={anio:+c.anio||2027,limite:+c.limite||3};render()}},()=>{});
+};
+const loadJs=u=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=ko;document.head.appendChild(e)});
+async function startFB(){
+  const V='https://www.gstatic.com/firebasejs/10.14.1/firebase-';
+  try{if(!window.firebase||!firebase.firestore)for(const m of ['app','auth','firestore'])await loadJs(V+m+'-compat.js')}catch(e){lsLoad();plsLoad();mode='local';ready=true;status('No se pudo conectar a la nube: guardado solo en este navegador');render();return}
+  firebase.initializeApp(FB);const auth=firebase.auth();
+  $('lgo').onclick=()=>auth.signOut();
+  $('lgf').onsubmit=async e=>{e.preventDefault();$('lge').textContent='Entrando…';
+    try{await auth.signInWithEmailAndPassword($('lgu').value.trim(),$('lgp').value)}catch(er){$('lge').textContent='Correo o clave incorrectos'}};
+  auth.onAuthStateChanged(async u=>{
+    if(!u){$('login').classList.remove('hide');$('lgo').classList.add('hide');return}
+    $('login').classList.add('hide');$('lgo').classList.remove('hide');$('lge').textContent='';
+    db=firebase.firestore();
+    try{const ex=await db.collection('personas').limit(1).get();
+      if(ex.empty){status('Subiendo los datos a la nube…');lsLoad();plsLoad();
+        const ops=[...people.map(p=>['personas/'+p.id,clean(p)]),['config/general',{...cfg}],['prog/config',JSON.parse(JSON.stringify(pcfg))],...Object.keys(pmonths).map(k=>['prog/m'+k,JSON.parse(JSON.stringify(pmonths[k]))])];
+        for(let i=0;i<ops.length;i+=400){const b=db.batch();ops.slice(i,i+400).forEach(([p,d])=>b.set(db.doc(p),d));await b.commit()}}
+    }catch(e){status('Error con la nube: '+(e.message||e))}
+    listen()});
+}
+(async()=>{
+  if(FB){startFB();return}
+  let timer=setTimeout(()=>{if(!ready){lsLoad();plsLoad();mode='local';ready=true;status('Guardado solo en este navegador');render()}},10000);
+  try{db=window.claude&&await claude.use('db')}catch(e){db=null}
+  clearTimeout(timer);
+  if(!db){if(!ready){lsLoad();plsLoad();mode='local';ready=true;status('Guardado solo en este navegador');render()}return}
+  listen();
 })();
 }
 </script>
