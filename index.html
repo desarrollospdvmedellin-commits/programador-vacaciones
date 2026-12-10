@@ -817,7 +817,7 @@ const exportQuarter=async(qt,b,lbl)=>{
     put(r,0,p.nombre,S({h:'left'}));put(r,1,p.cargo||'',S({h:'left'}));
     ms.forEach((m,i)=>{const c0=starts[i],dim=new Date(y,m+1,0).getDate(),M=pmonths[y+'-'+pad(m+1)],a=M&&M.a&&M.a[p.id];
       for(let d=1;d<=dim;d++){const dt=new Date(y,m,d),k=key(dt);let v='';
-        if(vs.has(k)&&counts(dt,p))v='V';else if(dt.getDay()===0||holName(dt))v='D';else if(isT&&a)v=COD[shiftOn(a,y,m,d)]??'';
+        if(vs.has(k)&&counts(dt,p))v='V';else if(dt.getDay()===0||holName(dt))v='D';else if(isT&&a)v=COD[shiftOn(a,y,m,d)]??'';else if(!isT)v='1A';
         put(r,c0+d-1,v,S({fill:v==='V'?'FCE4D6':v==='D'?'EDEDED':undefined}))}})});
   const lastRow=4+rowsP.length;
   ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(lastRow,5),c:lastCol}});ws['!merges']=M2;
