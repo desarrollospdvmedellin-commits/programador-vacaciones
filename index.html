@@ -779,6 +779,8 @@ const exportQuarter=async(qt,b,lbl)=>{
   if(typeof XLSX==='undefined'){done('Cargando… intente de nuevo');return}
   fixDoors(+cfg.anio);
   const y=+cfg.anio,ms=[qt*3,qt*3+1,qt*3+2],wb=XLSX.utils.book_new(),enc=XLSX.utils.encode_cell;
+  // si un mes del trimestre no tiene programación, se genera y se guarda antes de armar el archivo
+  let gen=0;ms.forEach(m=>{const k=y+'-'+pad(m+1);if(!pmonths[k]||!pmonths[k].a){pmonths[k]=generate(y,m);saveMonth(k);gen++}});if(gen)renderProg();
   const thin={style:'thin',color:{rgb:'BFBFBF'}},bd={top:thin,bottom:thin,left:thin,right:thin};
   const S=(o={})=>({font:{name:'Calibri',sz:o.sz||11,bold:!!o.b,color:{rgb:o.fc||'000000'}},alignment:{horizontal:o.h||'center',vertical:'center',wrapText:!!o.w},...(o.nb?{}:{border:bd}),...(o.fill?{fill:{patternType:'solid',fgColor:{rgb:o.fill}}}:{})});
   // INSTRUCCIONES
