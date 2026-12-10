@@ -126,7 +126,11 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
 .tr select{min-height:36px;padding:4px 6px;font-size:13px}
 .tadd{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 150px auto;gap:10px}
 @media(max-width:700px){.tadd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;margin-top:12px}
+.tlist{margin-top:12px;overflow-x:auto}
+.ttab{width:100%;border-collapse:collapse;font-size:14px}.ttab th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:8px;border-bottom:2px solid var(--line)}
+.ttab td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.ttab tbody tr:nth-child(even){background:light-dark(#f6f8fc,#0f1727)}.ttab tbody tr:hover{background:var(--o1)}
+.ttab .ti{color:var(--mut);width:32px}.ttab .tnm{display:flex;align-items:center;gap:10px;font-weight:600}.ttab .tce{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ttab select{min-height:36px;padding:4px 8px;font-size:14px;width:150px}.ttab button{background:none;border:0;color:var(--cl);font:600 13px inherit;font-family:inherit;cursor:pointer;min-height:36px;padding:0 6px}
 .trow{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px}
 .trow .n{flex:1;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trow select{width:130px;min-height:36px;padding:4px;font-size:14px}
@@ -633,7 +637,8 @@ function renderProg(){
   }
   $('ptab').innerHTML=h;
   $('tcount').textContent='('+T.length+')';
-  $('tlist').innerHTML=T.map(p=>'<div class="trow"><span class="cat '+catOf(p)+'" style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;background:'+({A:'var(--teal)',B:'#3d72d6',C:'#7d8aa5',R:'#0f8a6a',L:'#b26a00'}[catOf(p)])+'">'+catOf(p)+'</span><span class="n" title="'+esc(p.nombre)+'">'+esc(p.nombre)+'</span><select data-tcat="'+p.id+'" aria-label="Tipo">'+CATS.map(c=>'<option value="'+c+'"'+(c===catOf(p)?' selected':'')+'>'+CATN[c]+'</option>').join('')+'</select><button data-tdel="'+p.id+'">Eliminar</button></div>').join('')||'<p class="empty">Todavía no hay técnicos.</p>';
+  const bdg=p=>'<span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;background:'+({A:'var(--teal)',B:'#3d72d6',C:'#7d8aa5',R:'#0f8a6a',L:'#b26a00'}[catOf(p)])+'">'+catOf(p)+'</span>';
+  $('tlist').innerHTML=T.length?'<table class="ttab"><thead><tr><th>#</th><th>Nombre completo</th><th>Cédula</th><th>Tipo</th><th></th></tr></thead><tbody>'+T.map((p,i)=>'<tr><td class="ti">'+(i+1)+'</td><td><div class="tnm">'+bdg(p)+'<span>'+esc(p.nombre)+'</span></div></td><td class="tce">'+(esc(p.cedula)||'<span style="color:var(--mut)">—</span>')+'</td><td><select data-tcat="'+p.id+'" aria-label="Tipo de '+esc(p.nombre)+'">'+CATS.map(c=>'<option value="'+c+'"'+(c===catOf(p)?' selected':'')+'>'+(c.length===1&&'ABC'.includes(c)?'Técnico '+c:CATN[c])+'</option>').join('')+'</select></td><td><button data-tdel="'+p.id+'">Eliminar</button></td></tr>').join('')+'</tbody></table>':'<p class="empty">Todavía no hay técnicos.</p>';
   $('pnote').textContent=M?'Puede cambiar cualquier celda: se guarda sola. "Generar este mes" vuelve a calcular el mes desde cero.':'';
   // resumen
   if(M&&T.length){
