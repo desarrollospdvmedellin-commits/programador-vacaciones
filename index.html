@@ -127,6 +127,7 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
 .tadd{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 150px auto;gap:10px}
 @media(max-width:700px){.tadd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .tlist{margin-top:12px;overflow-x:auto}
+.wk{display:flex;flex-wrap:wrap;gap:4px}.wkc{border-radius:8px;padding:3px 8px;font-weight:700;font-size:13px;background:var(--o1)}.wkc.T3{background:light-dark(#fff3cd,#3a3016)}.wkc.VAC{background:light-dark(#fde2e5,#3a1a22);color:var(--cl)}.wkc small{font-weight:500;color:var(--mut)}.wkl{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;color:var(--mut)}.wkl select{min-height:30px;font-size:13px}
 .ttab{width:100%;border-collapse:collapse;font-size:14px}.ttab th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:8px;border-bottom:2px solid var(--line)}
 .ttab td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.ttab tbody tr:nth-child(even){background:light-dark(#f6f8fc,#0f1727)}.ttab tbody tr:hover{background:var(--o1)}
 .ttab .ti{color:var(--mut);width:32px}.ttab .tnm{display:flex;align-items:center;gap:10px;font-weight:600}.ttab .tce{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -551,6 +552,11 @@ const cargoDe=v=>['A','B','C'].includes(v)?'Tecnico '+v:CATN[v];
 const catSort=p=>CATS.indexOf(catOf(p));
 const techs=()=>people.filter(p=>catOf(p)).sort((a,b)=>catSort(a)-catSort(b)||a.nombre.localeCompare(b.nombre,'es'));
 function vacSet(p){const s=new Set();(p.periodos||[]).forEach(o=>{const x=span(p,o);for(let d=x.ini;d<=x.fin;d=add(d,1))s.add(key(d))});return s}
+// recepcionistas: rotan cada 8 días (semana de lunes a domingo) solo entre Turno A (T1) y Turno B (T3)
+const ZREC='RECEPCIÓN',WK0=Date.UTC(2024,0,1),LETR={T1:'A',T3:'B',T1A:'C'};
+const wkIdx=(y,m,d)=>Math.floor((Date.UTC(y,m,d)-WK0)/6048e5);
+const shiftOn=(r,y,m,d)=>!r?'':r.wk!=null?((wkIdx(y,m,d)+r.wk)%2?'T3':'T1'):(d<=15?r.q1:r.q2);
+const weeksOf=(y,m)=>{const last=new Date(y,m+1,0).getDate(),w=[];let a=1;for(let d=1;d<=last;d++){if(d===last||new Date(y,m,d).getDay()===0){w.push([a,d]);a=d+1}}return w};
 function halfInfo(p,vs,y,m,q){const a=q?16:1,b=q?new Date(y,m+1,0).getDate():15;let w=0,v=0;for(let d=a;d<=b;d++){const dt=new Date(y,m,d);if(counts(dt,p)){w++;if(vs.has(key(dt)))v++}}return{w,v}}
 function generate(y,m){
   const T=techs(),ct=pcfg.tec||{},a={},vs={};T.forEach(p=>vs[p.id]=vacSet(p));
@@ -579,6 +585,8 @@ function generate(y,m){
     const ord=[...rest].sort((x,z)=>(['T1','T3'].includes(prevQ2(z))?1:0)-(['T1','T3'].includes(prevQ2(x))?1:0));
     ord.forEach((p,j)=>{const pv=prevQ2(p);let t=pv==='T1'?'T3':pv==='T3'?'T1':((j+m+ci)%2?'T3':'T1');if(n[t]>=cap)t=t==='T1'?'T3':'T1';n[t]++;a[p.id].q1=t;a[p.id].q2=t==='T1'?'T3':'T1'});
   });
+  T.filter(p=>catOf(p)==='R'&&!(ct[p.id]||{}).tf).forEach((p,j)=>{const pv=prevM&&prevM.a&&prevM.a[p.id];const r=a[p.id];r.wk=pv&&pv.wk!=null?pv.wk:j%2;r.q1=shiftOn(r,y,m,1);r.q2=shiftOn(r,y,m,16)});
+  T.filter(p=>catOf(p)==='R').forEach(p=>{a[p.id].z=ZREC});
   const fixed=new Set();(pcfg.zonas||[]).forEach(z=>(z.f||[]).forEach(id=>{if(a[id]){a[id].z=z.n;fixed.add(id)}}));
   const slots=[];(pcfg.zonas||[]).forEach(z=>{const n=Math.max(0,(+z.c||0)-(z.f||[]).filter(id=>a[id]).length);for(let k=0;k<n;k++)slots.push(z.n)});
   const rot=T.filter(p=>isTec(p)&&!fixed.has(p.id)),L=Math.max(slots.length,rot.length,1);
@@ -619,12 +627,12 @@ function renderProg(){
   if(tab!=='prog')return;
   fixDoors(+cfg.anio);
   const y=+cfg.anio,m=pm(),k=y+'-'+pad(m+1),T=techs(),M=pmonths[k],last=new Date(y,m+1,0).getDate(),mes=cap(MES[m]);
-  $('pleg').innerHTML=TK.map(c=>'<span><b>'+esc(tn(c))+'</b> '+esc(th(c))+'</span>').join('')+'<span>Los turnos cambian cada quincena: del 1 al 15 y del 16 al '+last+'.</span>';
+  $('pleg').innerHTML=TK.map(c=>'<span><b>'+esc(tn(c))+'</b> '+esc(th(c))+'</span>').join('')+'<span>Los técnicos cambian de turno cada quincena: del 1 al 15 y del 16 al '+last+'. Los recepcionistas rotan cada 8 días (lunes a domingo) entre Turno A y Turno B.</span>';
   let h='';
   if(!T.length)h='<tr><td class="empty">No hay técnicos. Agréguelos abajo en Técnicos.</td></tr>';
   else if(!M)h='<tr><td class="empty">'+mes+' de '+y+' aún no tiene programación. Toque <b>Generar este mes</b> o <b>Generar todo el año</b>.</td></tr>';
   else{
-    const zn=(pcfg.zonas||[]).map(z=>z.n);
+    const zn=[...(pcfg.zonas||[]).map(z=>z.n).filter(z=>z!==ZREC),ZREC];
     const sel=(id,f,v,opts,cls)=>'<select data-id="'+id+'" data-f="'+f+'" class="'+(cls||'')+'" aria-label="'+f+'">'+opts.map(([val,lab])=>'<option value="'+esc(val)+'"'+(val===v?' selected':'')+'>'+esc(lab)+'</option>').join('')+(v&&!opts.some(o=>o[0]===v)?'<option selected value="'+esc(v)+'">'+esc(v)+'</option>':'')+'</select>';
     const tOpts=TK.map(c=>[c,tn(c)]);
     h='<thead><tr><th>Técnico</th><th>Tipo</th><th>1 al 15 de '+MES[m]+'</th><th>16 al '+last+' de '+MES[m]+'</th><th>Área</th><th>Zona TPM</th></tr></thead><tbody>'+
@@ -632,7 +640,8 @@ function renderProg(){
       const cell=q=>{const hi=halfInfo(p,vs,y,m,q),v=q?r.q2:r.q1,full=hi.w>0&&hi.v>=hi.w;
         const P=M.p||{},db=(P[q?'a2':'a1']===p.id?'<br><span class="dbadge">Abre puertas</span>':'')+(P[q?'c2':'c1']===p.id?'<br><span class="dbadge">Cierra puertas</span>':'');
         return '<td>'+sel(p.id,q?'q2':'q1',v,[['','—'],...tOpts],full?'VAC':v)+db+(full?'<br><span class="vacb">Vacaciones</span>':hi.v?'<br><span class="vacb">'+hi.v+' d de vacaciones</span>':'')+'</td>'};
-      return '<tr><td class="nm">'+esc(p.nombre)+'</td><td><span class="cat '+catOf(p)+'">'+catOf(p)+'</span></td>'+cell(0)+cell(1)+
+      const wcell=()=>{const hv=halfInfo(p,vs,y,m,0).v+halfInfo(p,vs,y,m,1).v;return '<td colspan="2"><div class="wk">'+weeksOf(y,m).map(([a,b])=>{const t=shiftOn(r,y,m,a);let v=0;for(let d=a;d<=b;d++)if(vs.has(key(new Date(y,m,d))))v++;return '<span class="wkc '+(v?'VAC':t)+'"><small>'+a+(b>a?'–'+b:'')+'</small> '+(v&&v>=b-a?'Vac.':esc(LETR[t]||tn(t)))+'</span>'}).join('')+'</div><label class="wkl">Primera semana: '+sel(p.id,'wk0',shiftOn(r,y,m,1),[['T1','Turno A ('+th('T1')+')'],['T3','Turno B ('+th('T3')+')']])+'</label>'+(hv?'<span class="vacb">'+hv+' d de vacaciones</span>':'')+'</td>'};
+      return '<tr><td class="nm">'+esc(p.nombre)+'</td><td><span class="cat '+catOf(p)+'">'+catOf(p)+'</span></td>'+(r.wk!=null?wcell():cell(0)+cell(1))+
         '<td>'+sel(p.id,'ar',r.ar,AREAS.map(a=>[a,a?cap(a.toLowerCase()):'—']))+'</td><td>'+sel(p.id,'z',r.z,[['','—'],...zn.map(z=>[z,z])],'zsel')+'</td></tr>'}).join('')+'</tbody>';
   }
   $('ptab').innerHTML=h;
@@ -685,6 +694,7 @@ $('tlist').onclick=e=>{const b=e.target.closest('[data-tdel]');if(!b||!ready)ret
   (pcfg.zonas||[]).forEach(z=>{if((z.f||[]).includes(id)){z.f=z.f.filter(x=>x!==id);ch=true}});if(pcfg.tec&&pcfg.tec[id]){delete pcfg.tec[id];ch=true}
   if(focusId===id)focusId=null;delPerson(id);if(ch)savePcfg();$('tmsg').textContent=p.nombre+' eliminado del programador y de las vacaciones.'};
 $('ptab').onchange=e=>{const s=e.target.closest('select');if(!s||!ready)return;const k=cfg.anio+'-'+pad(pm()+1),M=pmonths[k];if(!M)return;
+  if(s.dataset.f==='wk0'){const y=+cfg.anio,m=pm(),r={q1:'',q2:'',ar:'',z:'',...(M.a[s.dataset.id]||{})};r.wk=(((s.value==='T3'?1:0)-wkIdx(y,m,1))%2+2)%2;r.q1=shiftOn(r,y,m,1);r.q2=shiftOn(r,y,m,16);M.a[s.dataset.id]=r;saveMonth(k);renderProg();return}
   M.a[s.dataset.id]={q1:'',q2:'',ar:'',z:'',...(M.a[s.dataset.id]||{}),[s.dataset.f]:s.value};saveMonth(k);renderProg()};
 const confirm2=(b,txt,fn)=>{if(b.dataset.ok){delete b.dataset.ok;b.textContent=b.dataset.t;fn()}else{b.dataset.t=b.textContent;b.dataset.ok=1;b.textContent=txt;setTimeout(()=>{if(b.dataset.ok){delete b.dataset.ok;b.textContent=b.dataset.t}},6000)}};
 $('pgen').onclick=()=>{if(!ready)return;const y=+cfg.anio,m=pm(),k=y+'-'+pad(m+1),go=()=>{pmonths[k]=generate(y,m);saveMonth(k);renderProg()};
@@ -712,7 +722,7 @@ const exportProg=async(only,b,lbl)=>{
   fixDoors(+cfg.anio);
   const y=+cfg.anio,T=techs(),wb=XLSX.utils.book_new();let n=0;
   const LET={T1:'A',T3:'B',T1A:'C'};
-  const ZK=[['lavadora','FF6600'],['aceite','5BC0EB'],['baño','FFFF00'],['almacenamiento','FF33CC'],['roja','FF0000'],['verde','00E05A'],['caneca','BFBFBF'],['corredor','FFC000'],['gases','F8CBAD'],['oficina','DDEBF7'],['casillero','B4C7E7'],['compresor','A9D08E']];
+  const ZK=[['recepci','C6E0B4'],['lavadora','FF6600'],['aceite','5BC0EB'],['baño','FFFF00'],['almacenamiento','FF33CC'],['roja','FF0000'],['verde','00E05A'],['caneca','BFBFBF'],['corredor','FFC000'],['gases','F8CBAD'],['oficina','DDEBF7'],['casillero','B4C7E7'],['compresor','A9D08E']];
   const zcol=(z,zi)=>{const l=z.toLowerCase(),f=ZK.find(([k])=>l.includes(k));return f?f[1]:ZC[(zi<0?0:zi)%ZC.length]};
   const ZC=['5BC0EB','FFFF00','FF0000','FF33CC','00E05A','BFBFBF','FFC000','B4C7E7','A9D08E','FF6600','F8CBAD','DDEBF7','C9A0DC','FFE699'];
   const bd={top:{style:'thin',color:{rgb:'000000'}},bottom:{style:'thin',color:{rgb:'000000'}},left:{style:'thin',color:{rgb:'000000'}},right:{style:'thin',color:{rgb:'000000'}}};
@@ -726,9 +736,10 @@ const exportProg=async(only,b,lbl)=>{
       const fill=r.ar==='TCS'||cat==='A'?'FFFF00':cat==='C'?'FCE4D6':undefined;
       const lab=(c,hi)=>hi.w>0&&hi.v>=hi.w?'VAC':LET[c]||c||'';
       const area=r.ar||(h1.v+h2.v?'v':'');
-      put(i+1,0,p.nombre.toUpperCase(),st({b:true,fill}));put(i+1,1,CATN[cat]||cat,st({fill}));put(i+1,2,lab(r.q1,h1),st({fill}));put(i+1,3,lab(r.q2,h2),st({fill}));put(i+1,4,area,st({b:true,fill}))});
+      put(i+1,0,p.nombre.toUpperCase(),st({b:true,fill}));put(i+1,1,CATN[cat]||cat,st({fill}));const wl=q=>weeksOf(y,m).filter(([a])=>q?a>15:a<=15).map(([a,b])=>a+'-'+b+' '+LET[shiftOn(r,y,m,a)]).join(' / ');
+      put(i+1,2,r.wk!=null&&!(h1.w>0&&h1.v>=h1.w)?wl(0):lab(r.q1,h1),st({fill}));put(i+1,3,r.wk!=null&&!(h2.w>0&&h2.v>=h2.w)?wl(1):lab(r.q2,h2),st({fill}));put(i+1,4,area,st({b:true,fill}))});
     // TPM: ordenado por zona
-    const zl=(pcfg.zonas||[]).map(z=>z.n),rowsZ=T.filter(p=>(M.a[p.id]||{}).z).sort((a,b)=>zl.indexOf(M.a[a.id].z)-zl.indexOf(M.a[b.id].z));
+    const zl=[...(pcfg.zonas||[]).map(z=>z.n),ZREC],rowsZ=T.filter(p=>(M.a[p.id]||{}).z).sort((a,b)=>zl.indexOf(M.a[a.id].z)-zl.indexOf(M.a[b.id].z));
     rowsZ.forEach((p,i)=>{const z=M.a[p.id].z,zi=zl.indexOf(z),zc=zcol(z,zi);put(i+1,6,p.nombre.toUpperCase(),st({h:'left'}));put(i+1,7,z,st({h:'left',fill:zc,fc:zc==='FF0000'?'FFFFFF':'000000'}))});
     let r0=Math.max(T.length,rowsZ.length)+3;
     put(r0,0,'" El horario de apertura y cierre del pdv ( con clave y llaves) prima sobre este horario"',st({b:true}));merges.push({s:{r:r0,c:0},e:{r:r0+2,c:1}});
@@ -796,7 +807,7 @@ const exportQuarter=async(qt,b,lbl)=>{
     put(r,0,p.nombre,S({h:'left'}));put(r,1,p.cargo||'',S({h:'left'}));
     ms.forEach((m,i)=>{const c0=starts[i],dim=new Date(y,m+1,0).getDate(),M=pmonths[y+'-'+pad(m+1)],a=M&&M.a&&M.a[p.id];
       for(let d=1;d<=dim;d++){const dt=new Date(y,m,d),k=key(dt);let v='';
-        if(vs.has(k)&&counts(dt,p))v='V';else if(dt.getDay()===0||holName(dt))v='D';else if(isT&&a)v=COD[d<=15?a.q1:a.q2]??'';
+        if(vs.has(k)&&counts(dt,p))v='V';else if(dt.getDay()===0||holName(dt))v='D';else if(isT&&a)v=COD[shiftOn(a,y,m,d)]??'';
         put(r,c0+d-1,v,S({fill:v==='V'?'FCE4D6':v==='D'?'EDEDED':undefined}))}})});
   const lastRow=4+rowsP.length;
   ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(lastRow,5),c:lastCol}});ws['!merges']=M2;
