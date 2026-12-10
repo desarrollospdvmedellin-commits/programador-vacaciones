@@ -552,11 +552,11 @@ const cargoDe=v=>['A','B','C'].includes(v)?'Tecnico '+v:CATN[v];
 const catSort=p=>CATS.indexOf(catOf(p));
 const techs=()=>people.filter(p=>catOf(p)).sort((a,b)=>catSort(a)-catSort(b)||a.nombre.localeCompare(b.nombre,'es'));
 function vacSet(p){const s=new Set();(p.periodos||[]).forEach(o=>{const x=span(p,o);for(let d=x.ini;d<=x.fin;d=add(d,1))s.add(key(d))});return s}
-// recepcionistas: rotan cada 8 días (semana de lunes a domingo) solo entre Turno A (T1) y Turno B (T3)
+// recepcionistas: rotan cada 8 días (semana de lunes a sábado; domingo no laboral) solo entre Turno A (T1) y Turno B (T3)
 const ZREC='RECEPCIÓN',WK0=Date.UTC(2024,0,1),LETR={T1:'A',T3:'B',T1A:'C'};
 const wkIdx=(y,m,d)=>Math.floor((Date.UTC(y,m,d)-WK0)/6048e5);
 const shiftOn=(r,y,m,d)=>!r?'':r.wk!=null?((wkIdx(y,m,d)+r.wk)%2?'T3':'T1'):(d<=15?r.q1:r.q2);
-const weeksOf=(y,m)=>{const last=new Date(y,m+1,0).getDate(),w=[];let a=1;for(let d=1;d<=last;d++){if(d===last||new Date(y,m,d).getDay()===0){w.push([a,d]);a=d+1}}return w};
+const weeksOf=(y,m)=>{const last=new Date(y,m+1,0).getDate(),w=[];for(let d=1;d<=last;d++){if(new Date(y,m,d).getDay()===0)continue;const l=w[w.length-1];if(l&&wkIdx(y,m,l[0])===wkIdx(y,m,d))l[1]=d;else w.push([d,d])}return w};
 function halfInfo(p,vs,y,m,q){const a=q?16:1,b=q?new Date(y,m+1,0).getDate():15;let w=0,v=0;for(let d=a;d<=b;d++){const dt=new Date(y,m,d);if(counts(dt,p)){w++;if(vs.has(key(dt)))v++}}return{w,v}}
 function generate(y,m){
   const T=techs(),ct=pcfg.tec||{},a={},vs={};T.forEach(p=>vs[p.id]=vacSet(p));
@@ -627,7 +627,7 @@ function renderProg(){
   if(tab!=='prog')return;
   fixDoors(+cfg.anio);
   const y=+cfg.anio,m=pm(),k=y+'-'+pad(m+1),T=techs(),M=pmonths[k],last=new Date(y,m+1,0).getDate(),mes=cap(MES[m]);
-  $('pleg').innerHTML=TK.map(c=>'<span><b>'+esc(tn(c))+'</b> '+esc(th(c))+'</span>').join('')+'<span>Los técnicos cambian de turno cada quincena: del 1 al 15 y del 16 al '+last+'. Los recepcionistas rotan cada 8 días (lunes a domingo) entre Turno A y Turno B.</span>';
+  $('pleg').innerHTML=TK.map(c=>'<span><b>'+esc(tn(c))+'</b> '+esc(th(c))+'</span>').join('')+'<span>Los técnicos cambian de turno cada quincena: del 1 al 15 y del 16 al '+last+'. Los recepcionistas rotan cada 8 días (lunes a sábado) entre Turno A y Turno B. Los domingos no se trabaja.</span>';
   let h='';
   if(!T.length)h='<tr><td class="empty">No hay técnicos. Agréguelos abajo en Técnicos.</td></tr>';
   else if(!M)h='<tr><td class="empty">'+mes+' de '+y+' aún no tiene programación. Toque <b>Generar este mes</b> o <b>Generar todo el año</b>.</td></tr>';
