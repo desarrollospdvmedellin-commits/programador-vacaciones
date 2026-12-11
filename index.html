@@ -565,7 +565,8 @@ function generate(y,m){
   const pick=(list,off)=>{for(let i=0;i<list.length;i++){const p=list[(off+i)%list.length];if(!away(p))return p}return null};
   const al=(pcfg.alist||[]).filter(id=>T.some(p=>p.id===id&&catOf(p)==='C'));
   const free=p=>!(ct[p.id]&&(ct[p.id].tf||ct[p.id].ar))&&!al.includes(p.id);
-  const tcs=pick(T.filter(p=>catOf(p)==='B'&&free(p)),m);
+  const Bf=T.filter(p=>catOf(p)==='B'&&free(p)),off=Bf.length?m%Bf.length:0;
+  const tcs=Bf.slice(off).concat(Bf.slice(0,off)).find(p=>!vdM(p,y,m))||pick(Bf,m);
   T.forEach(p=>{const c=ct[p.id]||{};a[p.id]={q1:'',q2:'',ar:al.includes(p.id)?'ALISTAMIENTO':(c.ar||''),z:''};
     if(p===tcs){a[p.id].q1=a[p.id].q2='T1A';a[p.id].ar='TCS'}else if(c.tf){a[p.id].q1=a[p.id].q2=c.tf}});
   // reparto equitativo por tipo: cada quincena los técnicos de cada tipo se reparten en los tres turnos y rotan
@@ -592,6 +593,7 @@ function generate(y,m){
   const slots=[];(pcfg.zonas||[]).forEach(z=>{const n=Math.max(0,(+z.c||0)-(z.f||[]).filter(id=>a[id]).length);for(let k=0;k<n;k++)slots.push(z.n)});
   const rot=T.filter(p=>isTec(p)&&!fixed.has(p.id)),L=Math.max(slots.length,rot.length,1);
   rot.forEach((p,j)=>{const pos=(j+2*m)%L;a[p.id].z=pos<slots.length?slots[pos]:''});
+  fixRules({a},y,m);
   // apertura y cierre de puertas: abre alguien en Turno 1 y cierra alguien en Turno 3, cada quincena; rota en el año (menos veces primero)
   const cnt={};T.forEach(p=>cnt[p.id]=0);
   for(let mm=0;mm<m;mm++){const P=(pmonths[y+'-'+pad(mm+1)]||{}).p||{};['a1','c1','a2','c2'].forEach(r=>{if(cnt[P[r]]!=null)cnt[P[r]]++})}
@@ -614,8 +616,19 @@ function generate(y,m){
 }
 // puertas: nunca a alguien de vacaciones en esa quincena; si pasa, se reasigna a otro técnico elegible
 function doorFree(p,M,y,m,q,t){const x=M.a[p.id];return !!x&&x.ar!=='TCS'&&(q?x.q2:x.q1)===t&&halfInfo(p,vacSet(p),y,m,q).v===0}
+// TCS y zonas críticas (baños, canecas, aceites): nunca a alguien con vacaciones en el mes
+const ZCRIT=/ba[ñn]o|caneca|aceite/i;
+const vdM=(p,y,m)=>{const vs=vacSet(p);return halfInfo(p,vs,y,m,0).v+halfInfo(p,vs,y,m,1).v};
+function fixRules(M,y,m){const T=techs(),ct=pcfg.tec||{},al=pcfg.alist||[];let ch=false;const vd={};T.forEach(p=>vd[p.id]=vdM(p,y,m));
+  const tcs=T.find(p=>(M.a[p.id]||{}).ar==='TCS');
+  if(tcs&&vd[tcs.id]){const sub=T.filter(p=>catOf(p)==='B'&&p!==tcs&&M.a[p.id]&&!vd[p.id]&&!(ct[p.id]||{}).tf&&!(ct[p.id]||{}).ar&&!al.includes(p.id)&&M.a[p.id].ar!=='TCS')[0];
+    if(sub){const A=M.a[tcs.id],B=M.a[sub.id];[A.q1,B.q1]=[B.q1,A.q1];[A.q2,B.q2]=[B.q2,A.q2];[A.ar,B.ar]=[B.ar,A.ar];ch=true}}
+  T.forEach(p=>{const r=M.a[p.id];if(!r||!r.z||!ZCRIT.test(r.z)||!vd[p.id])return;
+    const sub=T.filter(q=>isTec(q)&&q!==p&&M.a[q.id]&&!vd[q.id]&&!ZCRIT.test(M.a[q.id].z||'')&&!(pcfg.zonas||[]).some(z=>(z.f||[]).includes(q.id))).sort((a,b)=>(M.a[a.id].z?0:1)-(M.a[b.id].z?0:1))[0];
+    if(sub){const z=r.z;r.z=M.a[sub.id].z||'';M.a[sub.id].z=z;ch=true}});
+  return ch}
 function fixDoors(y){const T=techs(),cnt={};T.forEach(p=>cnt[p.id]=0);
-  for(let m=0;m<12;m++){const k=y+'-'+pad(m+1),M=pmonths[k];if(!M||!M.a)continue;const P=M.p=M.p||{};let ch=false;
+  for(let m=0;m<12;m++){const k=y+'-'+pad(m+1),M=pmonths[k];if(!M||!M.a)continue;const P=M.p=M.p||{};let ch=fixRules(M,y,m);
     [['a1',0,'T1','c1'],['c1',0,'T3','a1'],['a2',1,'T1','c2'],['c2',1,'T3','a2']].forEach(([r,q,t,o])=>{const cur=T.find(p=>p.id===P[r]);
       if(!P[r]||(cur&&doorFree(cur,M,y,m,q,t)))return;
       const inM=new Set(['a1','c1','a2','c2'].map(x=>P[x]).filter(Boolean));
