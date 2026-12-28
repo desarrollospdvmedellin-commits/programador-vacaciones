@@ -128,6 +128,7 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
 @media(max-width:700px){.tadd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .tlist{margin-top:12px;overflow-x:auto}
 .wk{display:flex;flex-wrap:wrap;gap:4px}.wkc{border-radius:8px;padding:3px 8px;font-weight:700;font-size:13px;background:var(--o1)}.wkc.T3{background:light-dark(#fff3cd,#3a3016)}.wkc.VAC{background:light-dark(#fde2e5,#3a1a22);color:var(--cl)}.wkc small{font-weight:500;color:var(--mut)}.wkl{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;color:var(--mut)}.wkl select{min-height:30px;font-size:13px}
+.admt{border-collapse:collapse;font-size:13px;width:100%}.admt th,.admt td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}.admt th{background:var(--o1)}.admt small{color:var(--mut)}.dbadge.adm{background:light-dark(#e8f5e9,#1b3a24);color:light-dark(#1b5e20,#a5d6a7)}
 .ttab{width:100%;border-collapse:collapse;font-size:14px}.ttab th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:8px;border-bottom:2px solid var(--line)}
 .ttab td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.ttab tbody tr:nth-child(even){background:light-dark(#f6f8fc,#0f1727)}.ttab tbody tr:hover{background:var(--o1)}
 .ttab .ti{color:var(--mut);width:32px}.ttab .tnm{display:flex;align-items:center;gap:10px;font-weight:600}.ttab .tce{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -168,6 +169,7 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
       <button class="b" id="pgen">Generar este mes</button>
       <button class="b" id="prep">Reprogramar desde este mes</button>
       <button class="b g" id="pgenY">Generar todo el año</button>
+      <button class="b g" id="padmb">Subir programación de la administradora</button><input type="file" id="padmf" accept=".xlsx,.xls" class="hide">
       <button class="b g" id="pxlsm">Descargar Excel del mes</button>
       <button class="b g" id="pxls">Descargar Excel del año</button>
       <div style="width:200px"><label for="pq">Trimestre</label><select id="pq"><option value="0">Enero a marzo</option><option value="1">Abril a junio</option><option value="2">Julio a septiembre</option><option value="3">Octubre a diciembre</option></select></div>
@@ -176,6 +178,7 @@ textarea{width:100%;min-height:120px;font:13px monospace;margin-top:8px}
     </div>
     <div class="detail hide" id="pcfg"></div>
     <div class="pleg" id="pleg"></div>
+    <p class="note" id="padmmsg" aria-live="polite"></p>
     <div class="panel pmain">
       <div class="scroll"><table class="ptab" id="ptab"></table></div>
       <p class="note" id="pnote"></p>
@@ -542,9 +545,38 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 const tn=c=>(pcfg.turnos[c]&&pcfg.turnos[c].n)||c;
 const th=c=>(pcfg.turnos[c]&&pcfg.turnos[c].h)||'';
 function mergeCfg(o){if(!o)return;pcfg={turnos:{...JSON.parse(JSON.stringify(TURN_DEF)),...(o.turnos||{})},zonas:Array.isArray(o.zonas)?o.zonas.map(z=>({n:String(z.n||''),c:+z.c||0,f:Array.isArray(z.f)?[...z.f]:[]})):pcfg.zonas,tec:JSON.parse(JSON.stringify(o.tec||{})),alist:Array.isArray(o.alist)?o.alist.filter(x=>typeof x==='string').slice(0,2):[]}}
-function plsLoad(){try{const o=JSON.parse(localStorage.getItem(LSP)||'null');if(o){mergeCfg(o.cfg);pmonths=o.months||{}}}catch(e){}}
-function plsSave(){try{localStorage.setItem(LSP,JSON.stringify({cfg:pcfg,months:pmonths}))}catch(e){}}
+function plsLoad(){try{const o=JSON.parse(localStorage.getItem(LSP)||'null');if(o){mergeCfg(o.cfg);pmonths=o.months||{};padm=o.adm||{}}}catch(e){}}
+function plsSave(){try{localStorage.setItem(LSP,JSON.stringify({cfg:pcfg,months:pmonths,adm:padm}))}catch(e){}}
 async function savePcfg(){renderProg();if(mode==='db'){try{await db.doc('prog/config').set(JSON.parse(JSON.stringify(pcfg)))}catch(e){status('No se pudo guardar la configuración')}}else plsSave()}
+// programación de aperturas y cierres del PDV (archivo de la administradora): apertura 7:00 → Turno A; cierre 6:00 pm → Turno B
+let padm={};
+const ADMR={AL:['Apertura · Llave','T1'],AC:['Apertura · Clave','T1'],CL:['Cierre · Llave','T3'],CC:['Cierre · Clave','T3']};
+const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-zñ ]/g,' ').split(/\s+/).filter(Boolean);
+function matchPerson(nombre){const a=nrm(nombre);if(a.length<2)return null;
+  const hits=people.filter(p=>{const b=nrm(p.nombre);if(b.length<2)return false;const sa=new Set(a),sb=new Set(b);return b.every(x=>sa.has(x))||a.every(x=>sb.has(x))});
+  return hits.length===1?hits[0]:null}
+function admFor(y,m){const k=y+'-'+pad(m+1),L=[],last=new Date(y,m+1,0).getDate();
+  [k,(m?y:y-1)+'-'+pad(m?m:12),(m<11?y:y+1)+'-'+pad(m<11?m+2:1)].forEach(kk=>((padm[kk]||{}).r||[]).forEach(r=>{
+    const a=new Date(r.ini+'T00:00:00'),b=new Date(r.fin+'T00:00:00');const f=new Date(Math.max(a,new Date(y,m,1))),t=new Date(Math.min(b,new Date(y,m,last)));
+    if(f>t)return;const p=matchPerson(r.nombre);L.push({...r,id:p?p.id:null,from:f.getDate(),to:t.getDate(),t:ADMR[r.rol][1]})}));
+  return L}
+// pone en la programación los días de apertura (Turno A) y cierre (Turno B) que fijó la administradora
+function applyAdm(M,y,m){let ch=false;const L=admFor(y,m),ov={};
+  L.forEach(r=>{if(!r.id||!M.a[r.id])return;for(let d=r.from;d<=r.to;d++){const dt=new Date(y,m,d);if(dt.getDay()!==0)(ov[r.id]=ov[r.id]||{})[d]=r.t}});
+  Object.keys(M.a).forEach(id=>{const r=M.a[id],o=ov[id]||null,old=r.ov||null;if(JSON.stringify(o)!==JSON.stringify(old)){if(o)r.ov=o;else delete r.ov;ch=true}});
+  return ch}
+async function saveAdm(k){if(mode==='db'){try{await db.doc('prog/a'+k).set(JSON.parse(JSON.stringify(padm[k])))}catch(e){status('No se pudo guardar la programación de la administradora')}}else plsSave()}
+function parseAdm(wb){const MESN=MES.map(x=>nrm(x)[0]),out={};let yDef=+cfg.anio;
+  wb.SheetNames.forEach(sn=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''});if(!rows.length)return;
+    const title=rows.slice(0,3).flat().join(' ');const ty=/(20\d\d)/.exec(title);const y=ty?+ty[1]:yDef;
+    let hr=rows.findIndex(r=>r.some(c=>/del\s*\d+/i.test(String(c))));if(hr<0)return;
+    const weeks=rows[hr].map(c=>{const t=String(c).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+      const mm=/del\s*(\d+)(?:\s*de\s*([a-z]+))?\s*al\s*(\d+)\s*de\s*([a-z]+)/.exec(t);if(!mm)return null;
+      const m2=MESN.indexOf(mm[4]),m1=mm[2]?MESN.indexOf(mm[2]):m2;if(m2<0||m1<0)return null;const y1=m1>m2?y-1:y;
+      return{ini:y1+'-'+pad(m1+1)+'-'+pad(+mm[1]),fin:y+'-'+pad(m2+1)+'-'+pad(+mm[3]),m:m2,y}});
+    rows.slice(hr+1).forEach(r=>{const lab=nrm(r[0]).join(' ');const rol=/apertura/.test(lab)&&/llave/.test(lab)?'AL':/apertura/.test(lab)&&/clave/.test(lab)?'AC':/cierre/.test(lab)&&/llave/.test(lab)?'CL':/cierre/.test(lab)&&/clave/.test(lab)?'CC':null;if(!rol)return;
+      r.forEach((c,i)=>{const w=weeks[i];const n=String(c).trim();if(!w||!n)return;const k=w.y+'-'+pad(w.m+1);(out[k]=out[k]||{r:[],sub:0}).r.push({rol,nombre:n,ini:w.ini,fin:w.fin})})})});
+  return out}
 async function saveMonth(k){if(mode==='db'){try{await db.doc('prog/m'+k).set(JSON.parse(JSON.stringify(pmonths[k])))}catch(e){status('No se pudo guardar el mes')}}else plsSave()}
 const catOf=p=>{const c=(p.cargo||'').trim(),m=/^t[eé]cnico\s*([abc])\b/i.exec(c);return m?m[1].toUpperCase():/^recepcionista/i.test(c)?'R':/^lavador/i.test(c)?'L':/^patinador/i.test(c)?'P':/^coordinador/i.test(c)?'CO':/^supervisor/i.test(c)?'SU':/^secretari/i.test(c)?'SE':null};
 const isTec=p=>['A','B','C'].includes(catOf(p));
@@ -558,7 +590,7 @@ function vacSet(p){const s=new Set();(p.periodos||[]).forEach(o=>{const x=span(p
 // recepcionistas: rotan cada 8 días (semana de lunes a sábado; domingo no laboral) solo entre Turno A (T1) y Turno B (T3)
 const ZREC='RECEPCIÓN',WK0=Date.UTC(2024,0,1),LETR={T1:'A',T3:'B',T1A:'C'};
 const wkIdx=(y,m,d)=>Math.floor((Date.UTC(y,m,d)-WK0)/6048e5);
-const shiftOn=(r,y,m,d)=>!r?'':r.wk!=null?((wkIdx(y,m,d)+r.wk)%2?'T3':'T1'):(d<=15?r.q1:r.q2);
+const shiftOn=(r,y,m,d)=>!r?'':r.ov&&r.ov[d]?r.ov[d]:r.wk!=null?((wkIdx(y,m,d)+r.wk)%2?'T3':'T1'):(d<=15?r.q1:r.q2);
 const weeksOf=(y,m)=>{const last=new Date(y,m+1,0).getDate(),w=[];for(let d=1;d<=last;d++){if(new Date(y,m,d).getDay()===0)continue;const l=w[w.length-1];if(l&&wkIdx(y,m,l[0])===wkIdx(y,m,d))l[1]=d;else w.push([d,d])}return w};
 function halfInfo(p,vs,y,m,q){const a=q?16:1,b=q?new Date(y,m+1,0).getDate():15;let w=0,v=0;for(let d=a;d<=b;d++){const dt=new Date(y,m,d);if(counts(dt,p)){w++;if(vs.has(key(dt)))v++}}return{w,v}}
 function generate(y,m){
@@ -570,8 +602,10 @@ function generate(y,m){
   const Bf=T.filter(p=>catOf(p)==='B'&&free(p)),off=Bf.length?m%Bf.length:0;
   // quien regresa de vacaciones (las tiene este mes o terminó el mes anterior en vacaciones) no inicia en turno C (1A)
   const retV=p=>{if(vdM(p,y,m))return true;const pl=new Date(y,m,0);for(let d=pl.getDate();d>0;d--){const dt=new Date(pl.getFullYear(),pl.getMonth(),d);if(counts(dt,p))return vs[p.id].has(key(dt))}return false};
+  // quien tiene apertura o cierre del PDV (administradora) necesita Turno A o B esa semana: no va a turno C ni a TCS
+  const roleQ={};admFor(y,m).forEach(r=>{if(r.id)(roleQ[r.id]=roleQ[r.id]||{})[r.from<=15?0:1]=r.t});const hasR=p=>!!roleQ[p.id];
   const rB=Bf.slice(off).concat(Bf.slice(0,off));
-  const tcs=rB.find(p=>!retV(p))||rB.find(p=>!vdM(p,y,m))||pick(Bf,m);
+  const tcs=rB.find(p=>!retV(p)&&!hasR(p))||rB.find(p=>!retV(p))||rB.find(p=>!vdM(p,y,m))||pick(Bf,m);
   T.forEach(p=>{const c=ct[p.id]||{};a[p.id]={q1:'',q2:'',ar:al.includes(p.id)?'ALISTAMIENTO':(c.ar||''),z:''};
     if(p===tcs){a[p.id].q1=a[p.id].q2='T1A';a[p.id].ar='TCS'}else if(c.tf){a[p.id].q1=a[p.id].q2=c.tf}});
   // reparto equitativo por tipo: cada quincena los técnicos de cada tipo se reparten en los tres turnos y rotan
@@ -585,14 +619,14 @@ function generate(y,m){
   CATS.filter(c=>!SINROT.includes(c)).forEach((cat,ci)=>{const all=T.filter(p=>catOf(p)===cat),g=all.filter(p=>p!==tcs&&!(ct[p.id]||{}).tf);
     const presAll=all.filter(p=>!away(p)),preC=all.filter(p=>!g.includes(p)&&a[p.id].q1==='T1A').length;
     const nC=isTec(all[0]||{})?Math.max(0,Math.round(presAll.length/3)-preC):0;
-    const cand=g.filter(p=>!away(p)).map((p,j)=>({p,j,rv:retV(p)?1:0})).sort((x,z)=>x.rv-z.rv||cCount[x.p.id]-cCount[z.p.id]||lastC(x.p.id)-lastC(z.p.id)||((x.j-m+99*g.length)%g.length)-((z.j-m+99*g.length)%g.length));
+    const cand=g.filter(p=>!away(p)).map((p,j)=>({p,j,rv:retV(p)||hasR(p)?1:0})).sort((x,z)=>x.rv-z.rv||cCount[x.p.id]-cCount[z.p.id]||lastC(x.p.id)-lastC(z.p.id)||((x.j-m+99*g.length)%g.length)-((z.j-m+99*g.length)%g.length));
     const Cset=new Set(cand.slice(0,nC).map(o=>o.p));
     Cset.forEach(p=>{a[p.id].q1=a[p.id].q2='T1A'});
     const rest=g.filter(p=>!Cset.has(p)),preT={T1:0,T3:0};all.filter(p=>!g.includes(p)).forEach(p=>{if(preT[a[p.id].q1]!=null)preT[a[p.id].q1]++});
     const tot=rest.length+preT.T1+preT.T3,cap=Math.ceil(tot/2),n={...preT};
     const prevQ2=p=>prevM&&prevM.a&&prevM.a[p.id]?prevM.a[p.id].q2:'';
     const ord=[...rest].sort((x,z)=>(['T1','T3'].includes(prevQ2(z))?1:0)-(['T1','T3'].includes(prevQ2(x))?1:0));
-    ord.forEach((p,j)=>{const pv=prevQ2(p);let t=pv==='T1'?'T3':pv==='T3'?'T1':((j+m+ci)%2?'T3':'T1');if(n[t]>=cap)t=t==='T1'?'T3':'T1';n[t]++;a[p.id].q1=t;a[p.id].q2=t==='T1'?'T3':'T1'});
+    ord.forEach((p,j)=>{const pv=prevQ2(p);let t=pv==='T1'?'T3':pv==='T3'?'T1':((j+m+ci)%2?'T3':'T1');if(n[t]>=cap)t=t==='T1'?'T3':'T1';const rq=roleQ[p.id];if(rq){if(rq[0])t=rq[0];else if(rq[1])t=rq[1]==='T1'?'T3':'T1'}n[t]++;a[p.id].q1=t;a[p.id].q2=t==='T1'?'T3':'T1'});
   });
   T.filter(p=>catOf(p)==='R'&&!(ct[p.id]||{}).tf).forEach((p,j)=>{const pv=prevM&&prevM.a&&prevM.a[p.id];const r=a[p.id];r.wk=pv&&pv.wk!=null?pv.wk:j%2;r.q1=shiftOn(r,y,m,1);r.q2=shiftOn(r,y,m,16)});
   T.filter(p=>catOf(p)==='R').forEach(p=>{a[p.id].z=ZREC});
@@ -633,6 +667,7 @@ function fixRules(M,y,m){const T=techs(),ct=pcfg.tec||{},al=pcfg.alist||[];let c
   T.forEach(p=>{const r=M.a[p.id];if(!r||!r.z||!ZCRIT.test(r.z)||!vd[p.id])return;
     const sub=T.filter(q=>isTec(q)&&q!==p&&M.a[q.id]&&!vd[q.id]&&!ZCRIT.test(M.a[q.id].z||'')&&!(pcfg.zonas||[]).some(z=>(z.f||[]).includes(q.id))).sort((a,b)=>(M.a[a.id].z?0:1)-(M.a[b.id].z?0:1))[0];
     if(sub){const z=r.z;r.z=M.a[sub.id].z||'';M.a[sub.id].z=z;ch=true}});
+  if(applyAdm(M,y,m))ch=true;
   return ch}
 function fixDoors(y){const T=techs(),cnt={};T.forEach(p=>cnt[p.id]=0);
   for(let m=0;m<12;m++){const k=y+'-'+pad(m+1),M=pmonths[k];if(!M||!M.a)continue;const P=M.p=M.p||{};let ch=fixRules(M,y,m);
@@ -660,8 +695,9 @@ function renderProg(){
     T.map(p=>{const r=M.a[p.id]||{q1:'',q2:'',ar:'',z:''},vs=vacSet(p);
       const cell=q=>{const hi=halfInfo(p,vs,y,m,q),v=q?r.q2:r.q1,full=hi.w>0&&hi.v>=hi.w;
         const P=M.p||{},db=(P[q?'a2':'a1']===p.id?'<br><span class="dbadge">Abre puertas</span>':'')+(P[q?'c2':'c1']===p.id?'<br><span class="dbadge">Cierra puertas</span>':'');
-        return '<td>'+sel(p.id,q?'q2':'q1',v,[['','—'],...tOpts],full?'VAC':v)+db+(full?'<br><span class="vacb">Vacaciones</span>':hi.v?'<br><span class="vacb">'+hi.v+' d de vacaciones</span>':'')+'</td>'};
-      const wcell=()=>{const hv=halfInfo(p,vs,y,m,0).v+halfInfo(p,vs,y,m,1).v;return '<td colspan="2"><div class="wk">'+weeksOf(y,m).map(([a,b])=>{const t=shiftOn(r,y,m,a);let v=0;for(let d=a;d<=b;d++)if(vs.has(key(new Date(y,m,d))))v++;return '<span class="wkc '+(v?'VAC':t)+'"><small>'+a+(b>a?'–'+b:'')+'</small> '+(v&&v>=b-a?'Vac.':esc(LETR[t]||tn(t)))+'</span>'}).join('')+'</div><label class="wkl">Primera semana: '+sel(p.id,'wk0',shiftOn(r,y,m,1),[['T1','Turno A ('+th('T1')+')'],['T3','Turno B ('+th('T3')+')']])+'</label>'+(hv?'<span class="vacb">'+hv+' d de vacaciones</span>':'')+'</td>'};
+        const ad=admFor(y,m).filter(x=>x.id===p.id&&(q?x.to>15:x.from<=15)).map(x=>'<br><span class="dbadge adm">'+esc(ADMR[x.rol][0])+' '+x.from+(x.to>x.from?'–'+x.to:'')+'</span>').join('');
+        return '<td>'+sel(p.id,q?'q2':'q1',v,[['','—'],...tOpts],full?'VAC':v)+db+ad+(full?'<br><span class="vacb">Vacaciones</span>':hi.v?'<br><span class="vacb">'+hi.v+' d de vacaciones</span>':'')+'</td>'};
+      const wcell=()=>{const hv=halfInfo(p,vs,y,m,0).v+halfInfo(p,vs,y,m,1).v;return '<td colspan="2"><div class="wk">'+weeksOf(y,m).map(([a,b])=>{const t=shiftOn(r,y,m,a);let v=0;for(let d=a;d<=b;d++)if(vs.has(key(new Date(y,m,d))))v++;return '<span class="wkc '+(v?'VAC':t)+'"><small>'+a+(b>a?'–'+b:'')+'</small> '+(v&&v>=b-a?'Vac.':esc(LETR[t]||tn(t)))+'</span>'}).join('')+'</div><label class="wkl">Primera semana: '+sel(p.id,'wk0',shiftOn(r,y,m,1),[['T1','Turno A ('+th('T1')+')'],['T3','Turno B ('+th('T3')+')']])+'</label>'+(hv?'<span class="vacb">'+hv+' d de vacaciones</span>':'')+admFor(y,m).filter(x=>x.id===p.id).map(x=>' <span class="dbadge adm">'+esc(ADMR[x.rol][0])+' '+x.from+(x.to>x.from?'–'+x.to:'')+'</span>').join('')+'</td>'};
       return '<tr><td class="nm">'+esc(p.nombre)+'</td><td><span class="cat '+catOf(p)+'">'+catOf(p)+'</span></td>'+(r.wk!=null?wcell():cell(0)+cell(1))+
         '<td>'+sel(p.id,'ar',r.ar,AREAS.map(a=>[a,a?cap(a.toLowerCase()):'—']))+'</td><td>'+sel(p.id,'z',r.z,[['','—'],...zn.map(z=>[z,z])],'zsel')+'</td></tr>'}).join('')+'</tbody>';
   }
@@ -678,10 +714,16 @@ function renderProg(){
     const faltan=(pcfg.zonas||[]).filter(z=>(zc[z.n]||0)<(+z.c||0)).map(z=>esc(z.n)+' ('+(zc[z.n]||0)+' de '+z.c+')');
     const tcs=T.filter(p=>(M.a[p.id]||{}).ar==='TCS').map(p=>esc(p.nombre));
     $('psum').innerHTML=box('1 al 15 de '+MES[m],0)+box('16 al '+last+' de '+MES[m],1)+
-      doorBox(M,T,m,last)+'<div class="detail"><h3>TCS y zonas TPM</h3><p>TCS (rápidos): <b>'+(tcs.join(', ')||'sin asignar')+'</b></p>'+(faltan.length?'<p class="note" style="color:var(--cl)">Zonas con cupos sin llenar: '+faltan.join('; ')+'</p>':'<p class="note">Todas las zonas TPM tienen sus técnicos.</p>')+'</div>';
+      doorBox(M,T,m,last)+admBox(y,m)+'<div class="detail"><h3>TCS y zonas TPM</h3><p>TCS (rápidos): <b>'+(tcs.join(', ')||'sin asignar')+'</b></p>'+(faltan.length?'<p class="note" style="color:var(--cl)">Zonas con cupos sin llenar: '+faltan.join('; ')+'</p>':'<p class="note">Todas las zonas TPM tienen sus técnicos.</p>')+'</div>';
   }else $('psum').innerHTML='';
   if(!$('pcfg').classList.contains('hide'))renderCfg();
 }
+function admBox(y,m){const L=admFor(y,m);if(!L.length)return '<div class="detail"><h3>Apertura y cierre del PDV</h3><p class="note">Aún no se ha subido la programación de la administradora para '+MES[m]+'. Use <b>Subir programación de la administradora</b>.</p></div>';
+  const wk=[...new Set(L.map(r=>r.from+'-'+r.to))].sort((a,b)=>+a.split('-')[0]-+b.split('-')[0]);
+  const cellN=(rol,w)=>L.filter(r=>r.rol===rol&&r.from+'-'+r.to===w).map(r=>{if(!r.id)return '<span style="color:var(--mut)">'+esc(r.nombre)+'</span>';const p=people.find(x=>x.id===r.id),vs=vacSet(p);let v=0;for(let d=r.from;d<=r.to;d++)if(vs.has(key(new Date(y,m,d))))v++;
+    return '<b>'+esc(p.nombre)+'</b>'+(v?' <span class="vacb">'+v+' d de vacaciones</span>':'')}).join('<br>')||'—';
+  return '<div class="detail" style="grid-column:1/-1"><h3>Apertura y cierre del PDV (administradora)</h3><div style="overflow-x:auto"><table class="admt"><thead><tr><th>Rol</th>'+wk.map(w=>'<th>'+w.replace('-','–')+' '+MES[m].slice(0,3)+'</th>').join('')+'</tr></thead><tbody>'+
+    Object.keys(ADMR).map(r=>'<tr><td>'+esc(ADMR[r][0])+'<br><small>'+(ADMR[r][1]==='T1'?'7:00 · Turno A':'6:00 pm · Turno B')+'</small></td>'+wk.map(w=>'<td>'+cellN(r,w)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="note">En negrilla, el personal de este programador: esas semanas quedan en Turno A (apertura) o Turno B (cierre). En gris, personas de otras áreas.</p></div>'}
 function doorBox(M,T,m,last){const P=M.p||{},sl=(r,t,q)=>'<select data-door="'+r+'" aria-label="'+r+'"><option value="">Sin asignar</option>'+T.filter(p=>doorFree(p,M,+cfg.anio,m,q,t)||p.id===P[r]).map(p=>'<option value="'+p.id+'"'+(p.id===P[r]?' selected':'')+'>'+esc(p.nombre)+'</option>').join('')+'</select>';
   return '<div class="detail"><h3>Apertura y cierre de puertas</h3><div class="dr"><b>1 al 15</b><label>Abre ('+esc(tn('T1'))+')</label>'+sl('a1','T1',0)+'<label>Cierra ('+esc(tn('T3'))+')</label>'+sl('c1','T3',0)+'</div><div class="dr"><b>16 al '+last+'</b><label>Abre ('+esc(tn('T1'))+')</label>'+sl('a2','T1',1)+'<label>Cierra ('+esc(tn('T3'))+')</label>'+sl('c2','T3',1)+'</div></div>'}
 $('psum').addEventListener('change',e=>{const s=e.target.closest('[data-door]');if(!s||!ready)return;const k=cfg.anio+'-'+pad(pm()+1),M=pmonths[k];if(!M)return;M.p={...(M.p||{}),[s.dataset.door]:s.value};saveMonth(k);renderProg()});
@@ -850,6 +892,15 @@ const exportQuarter=async(qt,b,lbl)=>{
 };
 $('pxlsq').onclick=()=>exportQuarter(+$('pq').value,$('pxlsq'),'Archivo trimestral (administradora)');
 {const t=new Date();$('pq').value=t.getFullYear()===+cfg.anio?Math.floor(t.getMonth()/3):0}
+$('padmb').onclick=()=>{if(!ready)return;if(typeof XLSX==='undefined'){status('Cargando el lector de Excel… intente de nuevo');return}$('padmf').value='';$('padmf').click()};
+$('padmf').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=$('padmb'),lbl='Subir programación de la administradora';
+  try{const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});const o=parseAdm(wb),ks=Object.keys(o).sort();
+    if(!ks.length){b.textContent='No encontré aperturas y cierres en ese archivo';setTimeout(()=>b.textContent=lbl,5000);return}
+    for(const k of ks){padm[k]={r:o[k].r,sub:Date.now(),archivo:f.name};await saveAdm(k)}
+    let tot=0,cs=0;ks.forEach(k=>o[k].r.forEach(r=>{tot++;if(matchPerson(r.nombre))cs++}));
+    $('padmmsg').textContent='Se cargó '+f.name+': '+ks.map(k=>cap(MES[+k.slice(5)-1])+' '+k.slice(0,4)).join(', ')+'. '+cs+' de '+tot+' turnos son de personas de este programador; ya quedaron en Turno A (apertura) o Turno B (cierre) esas semanas.';
+    const y=+cfg.anio,m=+(ks.find(k=>+k.slice(0,4)===y)||ks[0]).slice(5)-1;if(+ks[0].slice(0,4)===y){$('pm').value=m}renderProg();
+  }catch(er){b.textContent='No se pudo leer el archivo';setTimeout(()=>b.textContent=lbl,5000)}};
 /* arranque */
 render();
 const listen=()=>{
@@ -858,7 +909,7 @@ const listen=()=>{
     mode='db';people=snap.docs.map(d=>({id:d.id,...d.data()}));
     if(!ready){ready=true}status(GS?'Guardado en Google Sheets (compartido)':'Guardado automático');render();
   },err=>{status('Sin conexión al guardado: '+(err&&err.message||''));});
-  db.collection('prog').onSnapshot(snap=>{snap.docs.forEach(d=>{const o=JSON.parse(JSON.stringify(d.data()));if(d.id==='config')mergeCfg(o);else if(/^m\d{4}-\d{2}$/.test(d.id)&&o&&o.a)pmonths[d.id.slice(1)]=o});renderProg()},()=>{});
+  db.collection('prog').onSnapshot(snap=>{snap.docs.forEach(d=>{const o=JSON.parse(JSON.stringify(d.data()));if(d.id==='config')mergeCfg(o);else if(/^m\d{4}-\d{2}$/.test(d.id)&&o&&o.a)pmonths[d.id.slice(1)]=o;else if(/^a\d{4}-\d{2}$/.test(d.id)&&o&&o.r)padm[d.id.slice(1)]=o});renderProg()},()=>{});
   db.doc('config/general').onSnapshot(s=>{if(s.exists){const c=s.data();cfg={anio:+c.anio||2027,limite:+c.limite||3};render()}},()=>{});
 };
 function gsDb(url,k){
