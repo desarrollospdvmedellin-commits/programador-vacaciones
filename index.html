@@ -639,7 +639,7 @@ function generate(y,m){
   const cnt={};T.forEach(p=>cnt[p.id]=0);
   for(let mm=0;mm<m;mm++){const P=(pmonths[y+'-'+pad(mm+1)]||{}).p||{};['a1','c1','a2','c2'].forEach(r=>{if(cnt[P[r]]!=null)cnt[P[r]]++})}
   const order=T.filter(isTec).map((p,i)=>({p,i:(i-2*m+T.length*24)%Math.max(1,T.length)}));
-  const ok=(p,q,t)=>{const r=a[p.id];if(r.ar==='TCS')return false;if((q?r.q2:r.q1)!==t)return false;const hi=halfInfo(p,vs[p.id],y,m,q);return hi.v===0};
+  const ok=(p,q,t)=>{const r=a[p.id];if(r.ar==='TCS')return false;if((q?r.q2:r.q1)!==t)return false;if(admClash(p.id,y,m,q,t))return false;const hi=halfInfo(p,vs[p.id],y,m,q);return hi.v===0};
   const used=new Set(),P={};
   const best=(q,t,prefer)=>{if(prefer&&!used.has(prefer.id)&&ok(prefer,q,t))return prefer;
     const c=order.filter(o=>!used.has(o.p.id)&&ok(o.p,q,t)).sort((x,z)=>cnt[x.p.id]-cnt[z.p.id]||x.i-z.i)[0];return c?c.p:null};
@@ -656,7 +656,9 @@ function generate(y,m){
   return{a,p:P,gen:Date.now()};
 }
 // puertas: nunca a alguien de vacaciones en esa quincena; si pasa, se reasigna a otro técnico elegible
-function doorFree(p,M,y,m,q,t){const x=M.a[p.id];return !!x&&x.ar!=='TCS'&&(q?x.q2:x.q1)===t&&halfInfo(p,vacSet(p),y,m,q).v===0}
+// rejas: quien en esa quincena tiene apertura/cierre del PDV en el turno contrario no puede abrir/cerrar rejas
+const admClash=(id,y,m,q,t)=>admFor(y,m).some(r=>r.id===id&&r.t!==t&&(q?r.to>15:r.from<=15));
+function doorFree(p,M,y,m,q,t){const x=M.a[p.id];return !!x&&x.ar!=='TCS'&&(q?x.q2:x.q1)===t&&!admClash(p.id,y,m,q,t)&&halfInfo(p,vacSet(p),y,m,q).v===0}
 // TCS y zonas críticas (baños, canecas, aceites): nunca a alguien con vacaciones en el mes
 const ZCRIT=/ba[ñn]o|caneca|aceite/i;
 const vdM=(p,y,m)=>{const vs=vacSet(p);return halfInfo(p,vs,y,m,0).v+halfInfo(p,vs,y,m,1).v};
@@ -822,9 +824,18 @@ const exportProg=async(only,b,lbl)=>{
     dp.forEach((id,i)=>{const p=people.find(q=>q.id===id);if(!p)return;const r=M.a[id]||{};
       put(r1+2+i,0,p.nombre.toUpperCase(),st({b:true,fill:i%2?undefined:'D9D9D9'}));put(r1+2+i,1,[LET[r.q1],LET[r.q2]].filter(Boolean).join(' / '),st({}));
       put(r1+2+i,2,P.a1===id?'ABRE':P.c1===id?'CIERRA':'',st({}));put(r1+2+i,3,P.a2===id?'ABRE':P.c2===id?'CIERRA':'',st({}))});
-    const lastRow=r1+2+dp.length;
-    ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:lastRow,c:7}});ws['!merges']=merges;
-    ws['!cols']=[{wch:30},{wch:12},{wch:16},{wch:16},{wch:16},{wch:3},{wch:30},{wch:30}];
+    let lastRow=r1+2+dp.length;
+    // debajo: programación de apertura y cierre del PDV que subió la administradora (solo este mes)
+    const AL=admFor(y,m);let maxC=7;
+    if(AL.length){const wk=[...new Set(AL.map(r=>r.from+'-'+r.to))].sort((a,b)=>+a.split('-')[0]-+b.split('-')[0]);let r2=lastRow+2;maxC=Math.max(7,wk.length);
+      put(r2,0,'APERTURA Y CIERRE DEL PDV (LLAVE / CLAVE) — '+MU+' '+y,st({b:true}));merges.push({s:{r:r2,c:0},e:{r:r2,c:wk.length}});for(let cc=1;cc<=wk.length;cc++)put(r2,cc,'',st({b:true}));
+      put(r2+1,0,'ROL',st({b:true,fill:'D9D9D9'}));wk.forEach((w,i)=>put(r2+1,i+1,'SEMANA '+(i+1)+'\n'+w.replace('-',' AL ')+' '+MU,st({b:true,fill:'D9D9D9'})));
+      Object.keys(ADMR).forEach((rol,j)=>{const rr=r2+2+j;put(rr,0,ADMR[rol][0].toUpperCase()+' ('+(ADMR[rol][1]==='T1'?'7:00 AM · TURNO A':'6:00 PM · TURNO B')+')',st({b:true}));
+        wk.forEach((w,i)=>{const L=AL.filter(r=>r.rol===rol&&r.from+'-'+r.to===w),mine=L.some(r=>r.id);put(rr,i+1,L.map(r=>{const p=r.id&&people.find(x=>x.id===r.id);return (p?p.nombre:r.nombre).toUpperCase()}).join('\n'),st({b:mine,fill:mine?'E2EFDA':undefined}))})});
+      put(r2+6,0,'En verde: personal de servicio técnico; esa semana queda en Turno A (apertura) o Turno B (cierre).',st({nb:true,h:'left'}));merges.push({s:{r:r2+6,c:0},e:{r:r2+6,c:wk.length}});
+      lastRow=r2+6}
+    ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:lastRow,c:maxC}});ws['!merges']=merges;
+    ws['!cols']=[{wch:30},{wch:12},{wch:16},{wch:16},{wch:16},{wch:maxC>7||(AL.length&&new Set(AL.map(r=>r.from)).size>=5)?18:3},{wch:30},{wch:30}];
     ws['!rows']=Array.from({length:lastRow+1},(_,i)=>({hpt:i===0?18:30}));
     XLSX.utils.book_append_sheet(wb,ws,MU)}
   if(!n){done(only!=null?'Primero genere este mes':'Primero genere la programación');return}
