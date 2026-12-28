@@ -622,7 +622,13 @@ function generate(y,m){
   const lastC=id=>{for(let mm=m-1;mm>=0;mm--){const X=pmonths[y+'-'+pad(mm+1)];if(X&&X.a&&X.a[id]&&X.a[id].q1==='T1A'&&X.a[id].q2==='T1A')return mm}return -99};
   // patinadora y secretaria: siempre turno 1A; coordinador y supervisor: sin turno automático (se asigna a mano)
   T.filter(p=>FIX1A.includes(catOf(p))&&!(ct[p.id]||{}).tf).forEach(p=>{a[p.id].q1=a[p.id].q2='T1A'});
-  CATS.filter(c=>!SINROT.includes(c)).forEach((cat,ci)=>{const all=T.filter(p=>catOf(p)===cat),g=all.filter(p=>p!==tcs&&!(ct[p.id]||{}).tf);
+  // alistamiento: los 2 técnicos C elegidos; uno en Turno C (1A) y el otro en Turno B (T3) todo el mes, y se intercambian cada mes
+  const alP=al.map(id=>T.find(p=>p.id===id)).filter(p=>p&&!(ct[p.id]||{}).tf);
+  if(alP.length){let c1=alP[m%alP.length],c2=alP.find(p=>p!==c1)||null;if(c2&&(retV(c1)||hasR(c1))&&!(retV(c2)||hasR(c2)))[c1,c2]=[c2,c1];
+    if(!(retV(c1)||hasR(c1))||!c2){a[c1.id].q1=a[c1.id].q2=(retV(c1)||hasR(c1))?'T3':'T1A'}else a[c1.id].q1=a[c1.id].q2='T3';
+    if(c2)a[c2.id].q1=a[c2.id].q2='T3'}
+  const isAl=p=>alP.includes(p);
+  CATS.filter(c=>!SINROT.includes(c)).forEach((cat,ci)=>{const all=T.filter(p=>catOf(p)===cat),g=all.filter(p=>p!==tcs&&!isAl(p)&&!(ct[p.id]||{}).tf);
     const presAll=all.filter(p=>!away(p)),preC=all.filter(p=>!g.includes(p)&&a[p.id].q1==='T1A').length;
     // si alguien de este tipo tiene vacaciones en el mes, solo el TCS queda en turno C; si no, ~1/3 en C (el TCS cuenta) y el resto mitad A y mitad B
     const anyVac=all.some(p=>vdM(p,y,m)>0);
@@ -631,7 +637,7 @@ function generate(y,m){
     const Cset=new Set(cand.slice(0,nC).map(o=>o.p));
     Cset.forEach(p=>{a[p.id].q1=a[p.id].q2='T1A'});
     const rest=g.filter(p=>!Cset.has(p)),preT={T1:0,T3:0};all.filter(p=>!g.includes(p)).forEach(p=>{if(preT[a[p.id].q1]!=null)preT[a[p.id].q1]++});
-    const tot=rest.length+preT.T1+preT.T3,cap=Math.ceil(tot/2),n={...preT};
+    const cap=Math.ceil(rest.length/2),n={T1:0,T3:0};
     const prevQ2=p=>prevM&&prevM.a&&prevM.a[p.id]?prevM.a[p.id].q2:'';
     const ord=[...rest].sort((x,z)=>(['T1','T3'].includes(prevQ2(z))?1:0)-(['T1','T3'].includes(prevQ2(x))?1:0));
     ord.forEach((p,j)=>{const pv=prevQ2(p);let t=pv==='T1'?'T3':pv==='T3'?'T1':((j+m+ci)%2?'T3':'T1');if(n[t]>=cap)t=t==='T1'?'T3':'T1';const rq=roleQ[p.id];if(rq){if(rq[0])t=rq[0];else if(rq[1])t=rq[1]==='T1'?'T3':'T1'}n[t]++;a[p.id].q1=t;a[p.id].q2=t==='T1'?'T3':'T1'});
@@ -764,7 +770,7 @@ $('tadd').onclick=()=>{if(!ready)return;const nombre=$('tn').value.trim();if(!no
 $('tn').onkeydown=e=>{if(e.key==='Enter')$('tadd').click()};
 $('tlist').addEventListener('change',e=>{const c=e.target.closest('[data-alck]');if(!c||!ready)return;const id=c.dataset.alck;let l=(pcfg.alist||[]).filter(Boolean);
   if(c.checked){if(l.length>=2){c.checked=false;$('tmsg').textContent='Ya hay 2 técnicos en Alistamiento. Quite uno primero.';return}l.push(id)}else l=l.filter(x=>x!==id);
-  pcfg.alist=l;$('tmsg').textContent='Alistamiento: '+(l.map(x=>(people.find(p=>p.id===x)||{}).nombre).filter(Boolean).join(' y ')||'sin asignar')+'. Se aplica a los meses ya programados.';savePcfg()});
+  pcfg.alist=l;$('tmsg').textContent='Alistamiento: '+(l.map(x=>(people.find(p=>p.id===x)||{}).nombre).filter(Boolean).join(' y ')||'sin asignar')+'. Ahora pulse Generar o Reprogramar desde este mes: uno queda en Turno C (8:15 a 4:00) y el otro en Turno B, y se turnan cada mes.';savePcfg()});
 $('tlist').onchange=e=>{const s=e.target.closest('[data-tcat]');if(!s||!ready)return;const p=people.find(x=>x.id===s.dataset.tcat);if(p)savePerson({...p,cargo:cargoDe(s.value)})};
 let tEdit=null;
 const tSave=()=>{const p=people.find(x=>x.id===tEdit);if(!p)return;const n=$('ten').value.trim().replace(/\s+/g,' '),c=$('tec').value.trim();
