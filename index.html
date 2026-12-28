@@ -553,7 +553,12 @@ let padm={};
 const ADMR={AL:['Apertura · Llave','T1'],AC:['Apertura · Clave','T1'],CL:['Cierre · Llave','T3'],CC:['Cierre · Clave','T3']};
 const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-zñ ]/g,' ').split(/\s+/).filter(Boolean);
 function matchPerson(nombre){const a=nrm(nombre);if(a.length<2)return null;
-  const hits=people.filter(p=>{const b=nrm(p.nombre);if(b.length<2)return false;const sa=new Set(a),sb=new Set(b);return b.every(x=>sa.has(x))||a.every(x=>sb.has(x))});
+  const lev=(x,y)=>{if(Math.abs(x.length-y.length)>1)return 9;const d=Array.from({length:x.length+1},(_,i)=>[i,...Array(y.length).fill(0)]);for(let j=1;j<=y.length;j++)d[0][j]=j;
+    for(let i=1;i<=x.length;i++)for(let j=1;j<=y.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(x[i-1]===y[j-1]?0:1));return d[x.length][y.length]};
+  const sim=(x,y)=>x===y||(x.length>=4&&y.length>=4&&lev(x,y)<=1);
+  const inn=(u,v)=>u.every(x=>v.some(z=>sim(x,z)));
+  let hits=people.filter(p=>{const b=nrm(p.nombre);if(b.length<2)return false;const sa=new Set(a),sb=new Set(b);return b.every(x=>sa.has(x))||a.every(x=>sb.has(x))});
+  if(!hits.length)hits=people.filter(p=>{const b=nrm(p.nombre);return b.length>=2&&(inn(a,b)||inn(b,a))});
   return hits.length===1?hits[0]:null}
 function admFor(y,m){const k=y+'-'+pad(m+1),L=[],last=new Date(y,m+1,0).getDate();
   [k,(m?y:y-1)+'-'+pad(m?m:12),(m<11?y:y+1)+'-'+pad(m<11?m+2:1)].forEach(kk=>((padm[kk]||{}).r||[]).forEach(r=>{
@@ -833,7 +838,8 @@ const exportProg=async(only,b,lbl)=>{
       Object.keys(ADMR).forEach((rol,j)=>{const rr=r2+2+j;put(rr,0,ADMR[rol][0].toUpperCase()+' ('+(ADMR[rol][1]==='T1'?'7:00 AM · TURNO A':'6:00 PM · TURNO B')+')',st({b:true}));
         wk.forEach((w,i)=>{const L=AL.filter(r=>r.rol===rol&&r.from+'-'+r.to===w),mine=L.some(r=>r.id);put(rr,i+1,L.map(r=>{const p=r.id&&people.find(x=>x.id===r.id);return (p?p.nombre:r.nombre).toUpperCase()}).join('\n'),st({b:mine,fill:mine?'E2EFDA':undefined}))})});
       put(r2+6,0,'En verde: personal de servicio técnico; esa semana queda en Turno A (apertura) o Turno B (cierre).',st({nb:true,h:'left'}));merges.push({s:{r:r2+6,c:0},e:{r:r2+6,c:wk.length}});
-      lastRow=r2+6}
+      lastRow=r2+6}else{const r2=lastRow+2;put(r2,0,'APERTURA Y CIERRE DEL PDV (LLAVE / CLAVE) — '+MU+' '+y,st({b:true}));merges.push({s:{r:r2,c:0},e:{r:r2,c:4}});for(let cc=1;cc<=4;cc++)put(r2,cc,'',st({b:true}));
+      put(r2+1,0,'Aún no se ha subido la programación de la administradora para '+MES[m]+'. En la página, use "Subir programación de la administradora" y descargue de nuevo.',st({h:'left'}));merges.push({s:{r:r2+1,c:0},e:{r:r2+1,c:4}});for(let cc=1;cc<=4;cc++)put(r2+1,cc,'',st({}));lastRow=r2+1}
     ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:lastRow,c:maxC}});ws['!merges']=merges;
     ws['!cols']=[{wch:30},{wch:12},{wch:16},{wch:16},{wch:16},{wch:maxC>7||(AL.length&&new Set(AL.map(r=>r.from)).size>=5)?18:3},{wch:30},{wch:30}];
     ws['!rows']=Array.from({length:lastRow+1},(_,i)=>({hpt:i===0?18:30}));
