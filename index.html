@@ -885,6 +885,21 @@ const exportQuarter=async(qt,b,lbl)=>{
   ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(lastRow,5),c:lastCol}});ws['!merges']=M2;
   ws['!cols']=[{wch:30},{wch:16},...Array.from({length:lastCol-1},()=>({wch:4.4}))];ws['!rows']=[{hpt:20},{hpt:16},{hpt:14},{hpt:18}];
   XLSX.utils.book_append_sheet(wb,ws,'SERVICIO TECNICO');
+  // apertura y cierre de rejas del centro de servicio, por quincena, en cada mes del trimestre
+  const wr={},MR=[],pr=(r,c,v,st)=>{wr[enc({r,c})]={v:v==null?'':v,t:typeof v==='number'?'n':'s',s:st}};let rr=0;
+  pr(rr,0,'APERTURA Y CIERRE DE REJAS · SERVICIO TÉCNICO',S({b:true,sz:13,fc:'1F4E78',nb:true,h:'left'}));rr++;
+  pr(rr,0,'Abre a las '+(th('T1').split(/\s*a\s*/)[0]||'7:00')+' (Turno A) · Cierra a las '+((th('T3').split(/\s*a\s*/)[1]||'6:00 pm'))+' (Turno B)',S({nb:true,h:'left',fc:'595959'}));rr+=2;
+  ms.forEach(m=>{const M=pmonths[y+'-'+pad(m+1)]||{},P=M.p||{},last=new Date(y,m+1,0).getDate(),MU=MES[m].toUpperCase(),LT={T1:'A',T3:'B',T1A:'C'};
+    pr(rr,0,'APERTURA Y CIERRE DE REJAS — '+MU+' '+y,S({b:true,fill:'2E75B6',fc:'FFFFFF'}));for(let c=1;c<4;c++)pr(rr,c,'',S({fill:'2E75B6'}));MR.push({s:{r:rr,c:0},e:{r:rr,c:3}});rr++;
+    ['NOMBRE','TURNO','1-15 '+MU,'16-'+last+' '+MU].forEach((h,c)=>pr(rr,c,h,S({b:true,fill:'D9E1F2'})));rr++;
+    const dp=[];['a1','c1','a2','c2'].forEach(x=>{if(P[x]&&!dp.includes(P[x]))dp.push(P[x])});
+    if(!dp.length){pr(rr,0,'Sin asignar',S({h:'left'}));for(let c=1;c<4;c++)pr(rr,c,'',S({}));rr++}
+    dp.forEach(id=>{const p=people.find(x=>x.id===id),r=(M.a||{})[id]||{};
+      pr(rr,0,(p?p.nombre:id).toUpperCase(),S({b:true,h:'left'}));pr(rr,1,(LT[r.q1]||'')+' / '+(LT[r.q2]||''),S({}));
+      pr(rr,2,P.a1===id?'ABRE':P.c1===id?'CIERRA':'',S({}));pr(rr,3,P.a2===id?'ABRE':P.c2===id?'CIERRA':'',S({}));rr++});
+    rr++});
+  wr['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(rr,1),c:3}});wr['!merges']=MR;wr['!cols']=[{wch:38},{wch:10},{wch:18},{wch:18}];
+  XLSX.utils.book_append_sheet(wb,wr,'APERTURA Y CIERRE REJAS');
   const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'}),name='HORARIOS_SERVICIO TECNICO_'+ms.map(m=>MES[m].toUpperCase()).join('-')+'_'+y+'.xlsx';
   let dlc=null;try{dlc=window.claude?await claude.use('downloads'):null}catch(e){}
   if(dlc){try{await dlc.save({filename:name,data:new Uint8Array(buf)});done('Descargado')}catch(e){done(e&&e.code==='declined'?'Descarga cancelada':'No se pudo descargar')}return}
